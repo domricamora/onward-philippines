@@ -24,7 +24,7 @@ if (isset($_POST['update'])) {
 }
 
 $membership = $memberId > 0 ? $paymentRepository->findMembershipDetail($memberId) : null;
-$employees = $employeeRepository->listEmployees();
+$employees = $employeeRepository->listEmployees(null, 4, false);
 
 if (!$membership) {
     header('Location: membertable.php');

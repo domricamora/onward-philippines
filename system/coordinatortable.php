@@ -4,10 +4,9 @@ session_start();
 require_once __DIR__ . '/bootstrap.php';
 require_once __DIR__ . '/footerfunctions.php';
 
-$currentUser = Auth::requireExactUserLevel(1.0);
+$currentUser = Auth::requireLogin(3.0);
 $employeeRepository = new EmployeeRepository($conn);
 $coordinators = $employeeRepository->listEmployees(null, 4, false);
-$backUrl = (string) ($_SERVER['HTTP_REFERER'] ?? 'index.php');
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -65,10 +64,12 @@ $backUrl = (string) ($_SERVER['HTTP_REFERER'] ?? 'index.php');
                                                     <td><?php echo htmlspecialchars((string) $coordinator['currentId']); ?></td>
                                                     <td>
                                                         <?php if ((float) $currentUser['userLevel'] <= 3.0) { ?>
-                                                            <a class="btn btn-primary btn-sm" href="employeedetail.php?employeeId=<?php echo (int) $coordinator['employeeId']; ?>">View</a>
-                                                            <a class="btn btn-warning btn-sm" href="employeeedit.php?employeeId=<?php echo (int) $coordinator['employeeId']; ?>">Edit</a>
-                                                            <a class="btn btn-danger btn-sm" href="employeedelete.php?employeeId=<?php echo (int) $coordinator['employeeId']; ?>">Delete</a>
-                                                            <a class="btn btn-success btn-sm" href="memberlist.php?employeeId=<?php echo (int) $coordinator['employeeId']; ?>">View Members</a>
+                                                            <a class="btn btn-primary btn-sm" href="employeedetail.php?employeeId=<?php echo (int) $coordinator['employeeId']; ?>&return=coordinators">View</a>
+                                                            <a class="btn btn-warning btn-sm" href="employeeedit.php?employeeId=<?php echo (int) $coordinator['employeeId']; ?>&return=coordinators">Edit</a>
+                                                            <?php if ((float) $currentUser['userLevel'] === 1.0) { ?>
+                                                                <a class="btn btn-danger btn-sm" href="employeedelete.php?employeeId=<?php echo (int) $coordinator['employeeId']; ?>">Delete</a>
+                                                            <?php } ?>
+                                                            <a class="btn btn-success btn-sm" href="memberlist.php?employeeId=<?php echo (int) $coordinator['employeeId']; ?>&return=coordinators">View Members</a>
                                                         <?php } else { ?>
                                                             <em>You are not authorized.</em>
                                                         <?php } ?>
@@ -79,7 +80,7 @@ $backUrl = (string) ($_SERVER['HTTP_REFERER'] ?? 'index.php');
                                     </table>
                                 </div>
                                 <div class="card-footer clearfix">
-                                    <a class="btn btn-success" href="<?php echo htmlspecialchars($backUrl); ?>">Back</a>
+                                    <a class="btn btn-success" href="index.php">Back</a>
                                 </div>
                             </div>
                         </div>

@@ -144,10 +144,6 @@ const OnwardAdmin = (() => {
         const tbody = table.tBodies[0];
         const allRows = Array.from(tbody.querySelectorAll("tr")).filter((row) => row.children.length > 1);
 
-        if (allRows.length <= 1) {
-            return;
-        }
-
         table.dataset.paginated = "true";
 
         const pageSize = Math.min(Number(options.pageSize || table.dataset.pageSize || 50), 50);
@@ -184,6 +180,23 @@ const OnwardAdmin = (() => {
         const pageIndicator = controls.querySelector("[data-table-page]");
         const prevButton = controls.querySelector("[data-table-prev]");
         const nextButton = controls.querySelector("[data-table-next]");
+
+        function updateHeaderSortState() {
+            headers.forEach((header) => {
+                if (!header.dataset.sortIndex) {
+                    return;
+                }
+
+                const headerIndex = Number(header.dataset.sortIndex);
+                const isActive = sortIndex === headerIndex;
+                header.classList.toggle("is-sorted-asc", isActive && sortDirection === "asc");
+                header.classList.toggle("is-sorted-desc", isActive && sortDirection === "desc");
+                header.setAttribute(
+                    "aria-sort",
+                    isActive ? (sortDirection === "asc" ? "ascending" : "descending") : "none"
+                );
+            });
+        }
 
         function rowValue(row, index) {
             const cell = row.children[index];
@@ -246,6 +259,7 @@ const OnwardAdmin = (() => {
 
             prevButton.disabled = currentPage <= 1;
             nextButton.disabled = currentPage >= totalPages;
+            updateHeaderSortState();
         }
 
         headers.forEach((header) => {
@@ -254,6 +268,9 @@ const OnwardAdmin = (() => {
             }
 
             header.classList.add("is-sortable");
+            header.tabIndex = 0;
+            header.setAttribute("role", "button");
+            header.setAttribute("aria-sort", "none");
             header.addEventListener("click", () => {
                 const nextIndex = Number(header.dataset.sortIndex);
 
@@ -266,6 +283,14 @@ const OnwardAdmin = (() => {
 
                 currentPage = 1;
                 render();
+            });
+            header.addEventListener("keydown", (event) => {
+                if (event.key !== "Enter" && event.key !== " ") {
+                    return;
+                }
+
+                event.preventDefault();
+                header.click();
             });
         });
 

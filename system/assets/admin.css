@@ -739,9 +739,29 @@ select.form-control {
 th.is-sortable {
     cursor: pointer;
     user-select: none;
+    position: relative;
+    padding-right: 1.8rem;
 }
 
 th.is-sortable:hover {
+    color: var(--op-blue);
+}
+
+th.is-sortable::after {
+    content: "\2195";
+    position: absolute;
+    right: 0.65rem;
+    color: rgba(255, 255, 255, 0.4);
+    font-size: 0.8rem;
+}
+
+th.is-sortable.is-sorted-asc::after {
+    content: "\2191";
+    color: var(--op-blue);
+}
+
+th.is-sortable.is-sorted-desc::after {
+    content: "\2193";
     color: var(--op-blue);
 }
 

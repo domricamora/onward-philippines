@@ -3,13 +3,26 @@ session_start();
 
 require_once __DIR__ . '/bootstrap.php';
 
-Auth::requireExactUserLevel(1.0);
+$currentUser = Auth::requireLogin(3.0);
 
 $employeeId = isset($_POST['id']) ? (int) $_POST['id'] : 0;
 $upload = $_FILES['fileToUpload'] ?? null;
 
 if ($employeeId <= 0 || $upload === null || !isset($upload['tmp_name']) || !is_uploaded_file($upload['tmp_name'])) {
     header('Location: employeetable.php');
+    exit;
+}
+
+$employeeRepository = new EmployeeRepository($conn);
+$employee = $employeeRepository->findById($employeeId);
+
+if (!$employee) {
+    header('Location: employeetable.php');
+    exit;
+}
+
+if ((float) $currentUser['userLevel'] > 1.0 && (float) ($employee['userLevel'] ?? 0) !== 4.0) {
+    header('Location: coordinatortable.php');
     exit;
 }
 
@@ -40,7 +53,6 @@ if (!move_uploaded_file($upload['tmp_name'], $targetPath)) {
     exit;
 }
 
-$employeeRepository = new EmployeeRepository($conn);
 $employeeRepository->updateEmployeeUpload($employeeId, $fileName);
 
 header('Location: employeedetail.php?employeeId=' . $employeeId);

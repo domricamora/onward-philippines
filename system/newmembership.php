@@ -12,7 +12,7 @@ $employeeRepository = new EmployeeRepository($conn);
 
 $memberId = isset($_GET['memberId']) ? (int) $_GET['memberId'] : (int) ($_POST['memberId'] ?? 0);
 $member = $memberId > 0 ? $memberRepository->findById($memberId) : null;
-$employees = $employeeRepository->listEmployees();
+$employees = $employeeRepository->listEmployees(null, 4, false);
 $errorMessage = '';
 $createdMembershipId = null;
 

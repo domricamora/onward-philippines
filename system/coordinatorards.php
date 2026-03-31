@@ -4,7 +4,7 @@ session_start();
 require_once __DIR__ . '/bootstrap.php';
 require_once __DIR__ . '/footerfunctions.php';
 
-Auth::requireExactUserLevel(1.0);
+Auth::requireLogin(3.0);
 
 $paymentRepository = new PaymentRepository($conn);
 $employeeRepository = new EmployeeRepository($conn);

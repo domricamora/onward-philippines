@@ -53,7 +53,7 @@ $sidebarUserLevel = (float) ($sidebarUser['userLevel'] ?? 99);
                                 <li class="nav-item menu-open"> <a href="membertable.php" class="nav-link"> <i class="nav-icon bi bi-person-lines-fill"></i>
                                         <p>Members</p>
                                 </a> </li>
-                                <?php if ($sidebarUserLevel === 1.0) { ?>
+                                <?php if ($sidebarUserLevel <= 3.0) { ?>
                                 <li class="nav-item menu-open"> <a href="employeetable.php" class="nav-link"> <i class="nav-icon bi bi-people-fill"></i>
                                         <p>Employees</p>
                                 </a> </li>

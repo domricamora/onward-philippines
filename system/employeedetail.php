@@ -4,10 +4,11 @@ session_start();
 require_once __DIR__ . '/bootstrap.php';
 require_once __DIR__ . '/footerfunctions.php';
 
-Auth::requireExactUserLevel(1.0);
+$currentUser = Auth::requireLogin(3.0);
 
 $employeeRepository = new EmployeeRepository($conn);
 $employeeId = isset($_GET['employeeId']) ? (int) $_GET['employeeId'] : 0;
+$returnTarget = (string) ($_GET['return'] ?? '');
 $employee = $employeeId > 0 ? $employeeRepository->findById($employeeId) : null;
 
 if (!$employee) {
@@ -15,7 +16,13 @@ if (!$employee) {
     exit;
 }
 
+if ((float) $currentUser['userLevel'] > 1.0 && (float) ($employee['userLevel'] ?? 0) !== 4.0) {
+    header('Location: coordinatortable.php');
+    exit;
+}
+
 $clientCount = $employeeRepository->clientCount($employeeId);
+$backUrl = $returnTarget === 'coordinators' ? 'coordinatortable.php' : 'employeetable.php';
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -63,7 +70,7 @@ $clientCount = $employeeRepository->clientCount($employeeId);
                                     </ul>
                                 </div>
                                 <div class="card-footer">
-                                    <a class="btn btn-success" href="employeetable.php">Back</a>
+                                    <a class="btn btn-success" href="<?php echo htmlspecialchars($backUrl); ?>">Back</a>
                                 </div>
                             </div>
                         </div>

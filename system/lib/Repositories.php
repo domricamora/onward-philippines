@@ -322,21 +322,19 @@ final class MemberRepository
         $params = [];
 
         if ($employeeId !== null) {
-            $query[] = 'AND EXISTS (SELECT 1 FROM paymenttbl p WHERE p.memberId = m.memberId AND p.employeeId = ?';
+            $query[] = 'AND EXISTS (SELECT 1 FROM membershipdata md WHERE md.memberId = m.memberId AND md.referringId = ?)';
             $types .= 'i';
             $params[] = $employeeId;
 
             if ($action === 'paid') {
-                $query[] = "AND p.status = 'paid' AND p.paymentDate = ?";
+                $query[] = "AND EXISTS (SELECT 1 FROM paymenttbl p WHERE p.memberId = m.memberId AND p.status = 'paid' AND p.paymentDate = ?)";
                 $types .= 's';
                 $params[] = date('m/d/Y');
             } elseif ($action === 'unpaid') {
-                $query[] = "AND p.status = 'unpaid' AND p.dueDate = ?";
+                $query[] = "AND EXISTS (SELECT 1 FROM paymenttbl p WHERE p.memberId = m.memberId AND p.status = 'unpaid' AND p.dueDate = ?)";
                 $types .= 's';
                 $params[] = date('m/d/Y');
             }
-
-            $query[] = ')';
         }
 
         if ($search !== '') {
@@ -611,8 +609,8 @@ final class MemberRepository
         $statement = $this->db->prepare(
             'INSERT INTO membertbl (
                 firstName, middleName, lastName, suffix, birthDate, birthPlace, age, sex, civilStatus,
-                nationality, facebook, cellPhone1, cellPhone2, address, occupation, employer, workAddress, workId
-             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                nationality, facebook, cellPhone1, cellPhone2, address, occupation, employer, workAddress, workId, status
+             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
         );
 
         if (!$statement) {
@@ -620,7 +618,7 @@ final class MemberRepository
         }
 
         $statement->bind_param(
-            'ssssssssssssssssss',
+            'sssssssssssssssssss',
             $payload['firstName'],
             $payload['middleName'],
             $payload['lastName'],
@@ -638,7 +636,8 @@ final class MemberRepository
             $payload['occupation'],
             $payload['employer'],
             $payload['workAddress'],
-            $payload['workId']
+            $payload['workId'],
+            $payload['status']
         );
         $statement->execute();
         $insertId = $statement->affected_rows > 0 ? $this->db->insert_id : null;
@@ -783,22 +782,22 @@ final class MemberRepository
 
     private function countDistinctMembers(?int $employeeId = null, ?string $status = null): int
     {
-        $sql = 'SELECT COUNT(DISTINCT memberId) AS total FROM paymenttbl WHERE 1 = 1';
+        $sql = 'SELECT COUNT(DISTINCT md.memberId) AS total FROM membershipdata md WHERE 1 = 1';
         $types = '';
         $params = [];
 
         if ($employeeId !== null) {
-            $sql .= ' AND employeeId = ?';
+            $sql .= ' AND md.referringId = ?';
             $types .= 'i';
             $params[] = $employeeId;
         }
 
         if ($status === 'paid') {
-            $sql .= " AND status = 'paid' AND paymentDate = ?";
+            $sql .= " AND EXISTS (SELECT 1 FROM paymenttbl p WHERE p.memberId = md.memberId AND p.status = 'paid' AND p.paymentDate = ?)";
             $types .= 's';
             $params[] = date('m/d/Y');
         } elseif ($status === 'unpaid') {
-            $sql .= " AND status = 'unpaid' AND dueDate = ?";
+            $sql .= " AND EXISTS (SELECT 1 FROM paymenttbl p WHERE p.memberId = md.memberId AND p.status = 'unpaid' AND p.dueDate = ?)";
             $types .= 's';
             $params[] = date('m/d/Y');
         }

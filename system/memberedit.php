@@ -9,6 +9,44 @@ $currentUser = Auth::requireExactUserLevel(1.0);
 $memberRepository = new MemberRepository($conn);
 $memberId = isset($_GET['memberId']) ? (int) $_GET['memberId'] : (int) ($_POST['memberId'] ?? 0);
 $employeeId = isset($_GET['employeeId']) ? (int) $_GET['employeeId'] : null;
+$sexOptions = ['Male', 'Female'];
+$civilStatusOptions = ['Single', 'Married', 'Widowed', 'Separated', 'Divorced'];
+$nationalityOptions = ['Filipino', 'American', 'Chinese', 'Indian', 'Japanese', 'Korean', 'Other'];
+$statusOptions = ['Active', 'Used', 'Forfeited', 'Restructured'];
+
+function normalizeDateInput(string $value): string
+{
+    $trimmed = trim($value);
+
+    if ($trimmed === '') {
+        return '';
+    }
+
+    $date = DateTimeImmutable::createFromFormat('Y-m-d', $trimmed);
+
+    if ($date instanceof DateTimeImmutable) {
+        return $date->format('m/d/Y');
+    }
+
+    return $trimmed;
+}
+
+function formatDateForInput(string $value): string
+{
+    $trimmed = trim($value);
+
+    if ($trimmed === '') {
+        return '';
+    }
+
+    $date = DateTimeImmutable::createFromFormat('m/d/Y', $trimmed);
+
+    if ($date instanceof DateTimeImmutable) {
+        return $date->format('Y-m-d');
+    }
+
+    return $trimmed;
+}
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['formname'] ?? '') === 'editmember') {
     $updated = $memberRepository->updateMember($memberId, [
@@ -16,7 +54,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['formname'] ?? '') === 'edi
         'middleName' => trim((string) $_POST['middleName']),
         'lastName' => trim((string) $_POST['lastName']),
         'suffix' => trim((string) $_POST['suffix']),
-        'birthDate' => trim((string) $_POST['birthDate']),
+        'birthDate' => normalizeDateInput((string) $_POST['birthDate']),
         'birthPlace' => trim((string) $_POST['birthPlace']),
         'age' => trim((string) $_POST['age']),
         'sex' => trim((string) $_POST['sex']),
@@ -52,6 +90,7 @@ if (!$member) {
 }
 
 $referrerId = $memberRepository->findReferrerId($memberId);
+$member['birthDateInput'] = formatDateForInput((string) ($member['birthDate'] ?? ''));
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -92,6 +131,7 @@ $referrerId = $memberRepository->findReferrerId($memberId);
                                             <form action="upload.php" method="post" enctype="multipart/form-data">
                                                 <label for="fileToUpload" class="form-label">Select image to upload</label>
                                                 <input type="file" name="fileToUpload" id="fileToUpload" class="form-control">
+                                                <input type="hidden" value="<?php echo (int) $memberId; ?>" name="id" id="id">
                                                 <?php if ($employeeId !== null) { ?>
                                                     <input type="hidden" value="<?php echo (int) $employeeId; ?>" name="employeeId" id="employeeId">
                                                 <?php } ?>
@@ -113,12 +153,35 @@ $referrerId = $memberRepository->findReferrerId($memberId);
                                             <div class="col-md-4"><label for="middleName" class="form-label">Middle Name</label><input type="text" class="form-control" id="middleName" name="middleName" value="<?php echo htmlspecialchars((string) $member['middleName']); ?>" required></div>
                                             <div class="col-md-4"><label for="lastName" class="form-label">Last Name</label><input type="text" class="form-control" id="lastName" name="lastName" value="<?php echo htmlspecialchars((string) $member['lastName']); ?>" required></div>
                                             <div class="col-md-2"><label for="suffix" class="form-label">Suffix</label><input type="text" class="form-control" id="suffix" name="suffix" value="<?php echo htmlspecialchars((string) $member['suffix']); ?>"></div>
-                                            <div class="col-md-2"><label for="birthDate" class="form-label">Birth Date</label><input type="text" class="form-control" id="birthDate" name="birthDate" value="<?php echo htmlspecialchars((string) $member['birthDate']); ?>" required></div>
+                                            <div class="col-md-2"><label for="birthDate" class="form-label">Birth Date</label><input type="date" class="form-control" id="birthDate" name="birthDate" value="<?php echo htmlspecialchars((string) $member['birthDateInput']); ?>" required></div>
                                             <div class="col-md-4"><label for="birthPlace" class="form-label">Birthplace</label><input type="text" class="form-control" id="birthPlace" name="birthPlace" value="<?php echo htmlspecialchars((string) $member['birthPlace']); ?>" required></div>
-                                            <div class="col-md-2"><label for="age" class="form-label">Age</label><input type="text" class="form-control" id="age" name="age" value="<?php echo htmlspecialchars((string) $member['age']); ?>" required></div>
-                                            <div class="col-md-2"><label for="sex" class="form-label">Sex</label><input type="text" class="form-control" id="sex" name="sex" value="<?php echo htmlspecialchars((string) $member['sex']); ?>" required></div>
-                                            <div class="col-md-2"><label for="civilStatus" class="form-label">Civil Status</label><input type="text" class="form-control" id="civilStatus" name="civilStatus" value="<?php echo htmlspecialchars((string) $member['civilStatus']); ?>" required></div>
-                                            <div class="col-md-2"><label for="nationality" class="form-label">Nationality</label><input type="text" class="form-control" id="nationality" name="nationality" value="<?php echo htmlspecialchars((string) $member['nationality']); ?>" required></div>
+                                            <div class="col-md-2"><label for="age" class="form-label">Age</label><input type="text" class="form-control" id="age" name="age" value="<?php echo htmlspecialchars((string) $member['age']); ?>" readonly required></div>
+                                            <div class="col-md-2">
+                                                <label for="sex" class="form-label">Sex</label>
+                                                <select class="form-select" id="sex" name="sex" required>
+                                                    <option value="">Select sex</option>
+                                                    <?php foreach ($sexOptions as $option) { ?>
+                                                        <option value="<?php echo htmlspecialchars($option); ?>" <?php echo (string) $member['sex'] === $option ? 'selected' : ''; ?>><?php echo htmlspecialchars($option); ?></option>
+                                                    <?php } ?>
+                                                </select>
+                                            </div>
+                                            <div class="col-md-2">
+                                                <label for="civilStatus" class="form-label">Civil Status</label>
+                                                <select class="form-select" id="civilStatus" name="civilStatus" required>
+                                                    <option value="">Select civil status</option>
+                                                    <?php foreach ($civilStatusOptions as $option) { ?>
+                                                        <option value="<?php echo htmlspecialchars($option); ?>" <?php echo (string) $member['civilStatus'] === $option ? 'selected' : ''; ?>><?php echo htmlspecialchars($option); ?></option>
+                                                    <?php } ?>
+                                                </select>
+                                            </div>
+                                            <div class="col-md-2">
+                                                <label for="nationality" class="form-label">Nationality</label>
+                                                <select class="form-select" id="nationality" name="nationality" required>
+                                                    <?php foreach ($nationalityOptions as $option) { ?>
+                                                        <option value="<?php echo htmlspecialchars($option); ?>" <?php echo (string) $member['nationality'] === $option ? 'selected' : ''; ?>><?php echo htmlspecialchars($option); ?></option>
+                                                    <?php } ?>
+                                                </select>
+                                            </div>
                                             <div class="col-md-2"><label for="cellPhone1" class="form-label">Primary Cell Number</label><input type="text" class="form-control" id="cellPhone1" name="cellPhone1" value="<?php echo htmlspecialchars((string) $member['cellPhone1']); ?>" required></div>
                                             <div class="col-md-2"><label for="cellPhone2" class="form-label">Secondary Cell Number</label><input type="text" class="form-control" id="cellPhone2" name="cellPhone2" value="<?php echo htmlspecialchars((string) $member['cellPhone2']); ?>"></div>
                                             <div class="col-md-4"><label for="facebook" class="form-label">Facebook Profile</label><input type="text" class="form-control" id="facebook" name="facebook" value="<?php echo htmlspecialchars((string) $member['facebook']); ?>" required></div>
@@ -128,7 +191,14 @@ $referrerId = $memberRepository->findReferrerId($memberId);
                                             <div class="col-md-4"><label for="workId" class="form-label">Work ID Number</label><input type="text" class="form-control" id="workId" name="workId" value="<?php echo htmlspecialchars((string) $member['workId']); ?>" required></div>
                                             <div class="col-md-12"><label for="workAddress" class="form-label">Work Address</label><input type="text" class="form-control" id="workAddress" name="workAddress" value="<?php echo htmlspecialchars((string) $member['workAddress']); ?>" required></div>
                                             <div class="col-md-6"><label for="note" class="form-label">Note</label><input type="text" class="form-control" id="note" name="note" value="<?php echo htmlspecialchars((string) $member['note']); ?>"></div>
-                                            <div class="col-md-6"><label for="status" class="form-label">Status</label><input type="text" class="form-control" id="status" name="status" value="<?php echo htmlspecialchars((string) $member['status']); ?>" required></div>
+                                            <div class="col-md-6">
+                                                <label for="status" class="form-label">Status</label>
+                                                <select class="form-select" id="status" name="status" required>
+                                                    <?php foreach ($statusOptions as $option) { ?>
+                                                        <option value="<?php echo htmlspecialchars($option); ?>" <?php echo (string) $member['status'] === $option ? 'selected' : ''; ?>><?php echo htmlspecialchars($option); ?></option>
+                                                    <?php } ?>
+                                                </select>
+                                            </div>
                                             <div class="col-12">
                                                 <div class="form-check">
                                                     <input class="form-check-input" type="checkbox" value="" id="invalidCheck" required>
@@ -152,5 +222,40 @@ $referrerId = $memberRepository->findReferrerId($memberId);
         <?php include_once 'footer.php'; ?>
     </div>
     <?php renderFooterScripts(); ?>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            var birthDateInput = document.getElementById('birthDate');
+            var ageInput = document.getElementById('age');
+
+            function updateAge() {
+                if (!birthDateInput || !ageInput || birthDateInput.value === '') {
+                    return;
+                }
+
+                var birthDate = new Date(birthDateInput.value + 'T00:00:00');
+
+                if (Number.isNaN(birthDate.getTime())) {
+                    ageInput.value = '';
+                    return;
+                }
+
+                var today = new Date();
+                var age = today.getFullYear() - birthDate.getFullYear();
+                var monthDifference = today.getMonth() - birthDate.getMonth();
+
+                if (monthDifference < 0 || (monthDifference === 0 && today.getDate() < birthDate.getDate())) {
+                    age -= 1;
+                }
+
+                ageInput.value = age >= 0 ? String(age) : '';
+            }
+
+            if (birthDateInput) {
+                birthDateInput.addEventListener('input', updateAge);
+                birthDateInput.addEventListener('change', updateAge);
+                updateAge();
+            }
+        });
+    </script>
 </body>
 </html>

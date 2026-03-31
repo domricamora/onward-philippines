@@ -4,33 +4,43 @@ session_start();
 require_once __DIR__ . '/bootstrap.php';
 require_once __DIR__ . '/footerfunctions.php';
 
-Auth::requireExactUserLevel(1.0);
+$currentUser = Auth::requireLogin(3.0);
 
 $employeeRepository = new EmployeeRepository($conn);
 $employeeId = isset($_GET['employeeId']) ? (int) $_GET['employeeId'] : (int) ($_POST['employeeId'] ?? 0);
-
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['formname'] ?? '') === 'editemployee') {
-    $updated = $employeeRepository->updateEmployee($employeeId, [
-        'fullName' => trim((string) $_POST['fullName']),
-        'phoneNumber' => trim((string) $_POST['phoneNumber']),
-        'address' => trim((string) $_POST['address']),
-        'userLevel' => trim((string) $_POST['userLevel']),
-        'position' => trim((string) $_POST['position']),
-        'currentId' => trim((string) $_POST['currentId']),
-        'username' => trim((string) $_POST['username']),
-        'dateRegistered' => trim((string) $_POST['dateRegistered']),
-    ]);
-
-    header('Location: ' . ($updated ? 'employeedetail.php?employeeId=' . $employeeId : 'employeeedit.php?employeeId=' . $employeeId));
-    exit;
-}
-
+$returnTarget = (string) ($_GET['return'] ?? ($_POST['return'] ?? ''));
 $employee = $employeeId > 0 ? $employeeRepository->findById($employeeId) : null;
 
 if (!$employee) {
     header('Location: employeetable.php');
     exit;
 }
+
+if ((float) $currentUser['userLevel'] > 1.0 && (float) ($employee['userLevel'] ?? 0) !== 4.0) {
+    header('Location: coordinatortable.php');
+    exit;
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['formname'] ?? '') === 'editemployee') {
+    $updated = $employeeRepository->updateEmployee($employeeId, [
+        'fullName' => trim((string) $_POST['fullName']),
+        'phoneNumber' => trim((string) $_POST['phoneNumber']),
+        'address' => trim((string) $_POST['address']),
+        'userLevel' => (float) $currentUser['userLevel'] === 1.0 ? trim((string) $_POST['userLevel']) : '4',
+        'position' => trim((string) $_POST['position']),
+        'currentId' => trim((string) $_POST['currentId']),
+        'username' => trim((string) $_POST['username']),
+        'dateRegistered' => trim((string) $_POST['dateRegistered']),
+    ]);
+
+    $destination = $updated ? 'employeedetail.php?employeeId=' . $employeeId : 'employeeedit.php?employeeId=' . $employeeId;
+    if ($returnTarget !== '') {
+        $destination .= '&return=' . rawurlencode($returnTarget);
+    }
+    header('Location: ' . $destination);
+    exit;
+}
+$backUrl = $returnTarget === 'coordinators' ? 'coordinatortable.php' : 'employeetable.php';
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -85,6 +95,7 @@ if (!$employee) {
                                     <form action="employeeedit.php" method="post" class="needs-validation" novalidate>
                                         <input type="hidden" id="formname" name="formname" value="editemployee">
                                         <input type="hidden" id="employeeId" name="employeeId" value="<?php echo (int) $employeeId; ?>">
+                                        <input type="hidden" id="return" name="return" value="<?php echo htmlspecialchars($returnTarget); ?>">
                                         <div class="row g-3">
                                             <div class="col-md-8">
                                                 <label for="fullName" class="form-label">Full Name</label>
@@ -101,11 +112,15 @@ if (!$employee) {
                                             <div class="col-md-4">
                                                 <label for="userLevel" class="form-label">User Level</label>
                                                 <select class="form-select" id="userLevel" name="userLevel" required>
-                                                    <option value="1" <?php echo (string) $employee['userLevel'] === '1' ? 'selected' : ''; ?>>Administrator</option>
-                                                    <option value="2" <?php echo (string) $employee['userLevel'] === '2' ? 'selected' : ''; ?>>Office Manager</option>
-                                                    <option value="2.5" <?php echo (string) $employee['userLevel'] === '2.5' ? 'selected' : ''; ?>>Teller</option>
-                                                    <option value="3" <?php echo (string) $employee['userLevel'] === '3' ? 'selected' : ''; ?>>Clerk</option>
-                                                    <option value="4" <?php echo (string) $employee['userLevel'] === '4' ? 'selected' : ''; ?>>Coordinator</option>
+                                                    <?php if ((float) $currentUser['userLevel'] === 1.0) { ?>
+                                                        <option value="1" <?php echo (string) $employee['userLevel'] === '1' ? 'selected' : ''; ?>>Administrator</option>
+                                                        <option value="2" <?php echo (string) $employee['userLevel'] === '2' ? 'selected' : ''; ?>>Office Manager</option>
+                                                        <option value="2.5" <?php echo (string) $employee['userLevel'] === '2.5' ? 'selected' : ''; ?>>Teller</option>
+                                                        <option value="3" <?php echo (string) $employee['userLevel'] === '3' ? 'selected' : ''; ?>>Clerk</option>
+                                                        <option value="4" <?php echo (string) $employee['userLevel'] === '4' ? 'selected' : ''; ?>>Coordinator</option>
+                                                    <?php } else { ?>
+                                                        <option value="4" selected>Coordinator</option>
+                                                    <?php } ?>
                                                 </select>
                                             </div>
                                             <div class="col-md-4">
@@ -134,6 +149,7 @@ if (!$employee) {
                                         </div>
                                         <div class="card-footer px-0 mt-3">
                                             <button class="btn btn-info" name="submit" type="submit" value="submit">Update Employee Information</button>
+                                            <a class="btn btn-success" href="<?php echo htmlspecialchars($backUrl); ?>">Back</a>
                                         </div>
                                     </form>
                                 </div>

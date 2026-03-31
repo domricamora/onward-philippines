@@ -108,7 +108,7 @@ $collectiblesQuota = $dashboardRepository->currentMonthCollectiblesQuota($today)
                             </div>
                         </div>
 
-                        <?php if ((float) $currentUser['userLevel'] === 1.0) { ?>
+                        <?php if ((float) $currentUser['userLevel'] <= 3.0) { ?>
                         <div class="col-lg-3 col-6">
                             <div class="small-box dashboard-tile dashboard-tile-collectibles">
                                 <div class="inner">
