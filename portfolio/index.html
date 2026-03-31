@@ -1,0 +1,1073 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+     <link rel="icon" href="img/favicon.png" type="image/x-icon">
+    <title>Dominique Ricamora - Developer & Designer</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --primary-color: #00ff88;
+            --secondary-color: #ff0080;
+            --accent-color: #0080ff;
+            --text-primary: #ffffff;
+            --text-secondary: #b0b0b0;
+            --bg-primary: #000000;
+            --bg-secondary: #111111;
+            --bg-card: rgba(255, 255, 255, 0.05);
+            --gradient-1: linear-gradient(135deg, #00ff88, #0080ff);
+            --gradient-2: linear-gradient(135deg, #ff0080, #ff8000);
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.6;
+            overflow-x: hidden;
+        }
+
+        /* Animated background */
+        .bg-animation {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            opacity: 0.1;
+        }
+
+        .bg-animation::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle at 25% 25%, var(--primary-color) 0%, transparent 50%),
+                        radial-gradient(circle at 75% 75%, var(--secondary-color) 0%, transparent 50%),
+                        radial-gradient(circle at 50% 50%, var(--accent-color) 0%, transparent 50%);
+            animation: float 20s ease-in-out infinite;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0px) rotate(0deg); }
+            33% { transform: translateY(-20px) rotate(120deg); }
+            66% { transform: translateY(20px) rotate(240deg); }
+        }
+
+        /* Navigation */
+        nav {
+            position: fixed;
+            top: 0;
+            width: 100%;
+            padding: 1rem 2rem;
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(10px);
+            z-index: 1000;
+            transition: all 0.3s ease;
+        }
+
+        nav.scrolled {
+            background: rgba(0, 0, 0, 0.95);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .nav-container {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .logo {
+            font-weight: 700;
+            font-size: 1.5rem;
+            background: var(--gradient-1);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .nav-links {
+            display: flex;
+            list-style: none;
+            gap: 2rem;
+        }
+
+        .nav-links a {
+            color: var(--text-secondary);
+            text-decoration: none;
+            transition: all 0.3s ease;
+            position: relative;
+        }
+
+        .nav-links a:hover {
+            color: var(--primary-color);
+        }
+
+        .nav-links a::after {
+            content: '';
+            position: absolute;
+            bottom: -5px;
+            left: 0;
+            width: 0;
+            height: 2px;
+            background: var(--gradient-1);
+            transition: width 0.3s ease;
+        }
+
+        .nav-links a:hover::after {
+            width: 100%;
+        }
+
+        /* Hero Section */
+        .hero {
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            position: relative;
+        }
+
+        .hero-content {
+            max-width: 800px;
+            padding: 0 2rem;
+        }
+
+        .hero h1 {
+            font-size: clamp(3rem, 8vw, 6rem);
+            font-weight: 700;
+            line-height: 100%;
+            margin-bottom: 1rem;
+            background: var(--gradient-1);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            animation: fadeInUp 1s ease-out;
+        }
+
+        .hero-subtitle {
+            font-size: 1.5rem;
+            color: var(--text-secondary);
+            margin-bottom: 2rem;
+            animation: fadeInUp 1s ease-out 0.2s both;
+        }
+
+        .hero-description {
+            font-size: 1.1rem;
+            color: var(--text-secondary);
+            margin-bottom: 3rem;
+            animation: fadeInUp 1s ease-out 0.4s both;
+        }
+
+        .cta-buttons {
+            display: flex;
+            gap: 1rem;
+            justify-content: center;
+            flex-wrap: wrap;
+            animation: fadeInUp 1s ease-out 0.6s both;
+        }
+
+        .btn {
+            padding: 1rem 2rem;
+            border: none;
+            border-radius: 50px;
+            font-weight: 600;
+            text-decoration: none;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .btn-primary {
+            background: var(--gradient-1);
+            color: var(--bg-primary);
+        }
+
+        .btn-secondary {
+            background: transparent;
+            color: var(--text-primary);
+            border: 2px solid var(--primary-color);
+        }
+
+        .btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 30px rgba(0, 255, 136, 0.3);
+        }
+
+        /* Section Styles */
+        section {
+            padding: 5rem 2rem;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .section-title {
+            font-size: 3rem;
+            font-weight: 700;
+            text-align: center;
+            margin-bottom: 3rem;
+            background: var(--gradient-1);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        /* About Section */
+        .about-content {
+            display: grid;
+            grid-template-columns: 1fr 2fr;
+            gap: 4rem;
+            align-items: center;
+        }
+
+        .about-image {
+            position: relative;
+        }
+
+        .about-image img {
+            width: 100%;
+            height: 400px;
+            object-fit: cover;
+            border-radius: 20px;
+            border: 2px solid var(--primary-color);
+        }
+
+        .about-text {
+            font-size: 1.1rem;
+            line-height: 1.8;
+            color: var(--text-secondary);
+        }
+
+        .about-text h3 {
+            color: var(--text-primary);
+            margin-bottom: 1rem;
+            font-size: 1.5rem;
+        }
+
+        /* Skills Section */
+        .skills-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 2rem;
+            margin-top: 3rem;
+        }
+
+        .skill-card {
+            background: var(--bg-card);
+            padding: 2rem;
+            border-radius: 20px;
+            text-align: center;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            transition: all 0.3s ease;
+        }
+
+        .skill-card:hover {
+            transform: translateY(-10px);
+            border-color: var(--primary-color);
+            box-shadow: 0 20px 40px rgba(0, 255, 136, 0.1);
+        }
+
+        .skill-icon {
+            width: 60px;
+            height: 60px;
+            margin: 0 auto 1rem;
+            background: var(--gradient-1);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+        }
+
+        /* Projects Section */
+        .projects-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 2rem;
+            margin-top: 3rem;
+        }
+
+        .project-card {
+            background: var(--bg-card);
+            border-radius: 20px;
+            overflow: hidden;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            transition: all 0.3s ease;
+        }
+
+        .project-card:hover {
+            transform: translateY(-10px);
+            border-color: var(--primary-color);
+            box-shadow: 0 20px 40px rgba(0, 255, 136, 0.1);
+        }
+
+        .project-image {
+            width: 100%;
+            height: 200px;
+            background: var(--gradient-2);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .project-image img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .project-content {
+            padding: 2rem;
+        }
+
+        .project-title {
+            font-size: 1.3rem;
+            font-weight: 600;
+            margin-bottom: 1rem;
+            color: var(--text-primary);
+        }
+
+        .project-description {
+            color: var(--text-secondary);
+            margin-bottom: 1.5rem;
+        }
+
+        .project-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .tag {
+            padding: 0.3rem 0.8rem;
+            background: rgba(0, 255, 136, 0.1);
+            border: 1px solid var(--primary-color);
+            border-radius: 15px;
+            font-size: 0.8rem;
+            color: var(--primary-color);
+        }
+
+        .project-links {
+            display: flex;
+            gap: 1rem;
+        }
+
+        .project-links a {
+            color: var(--primary-color);
+            text-decoration: none;
+            font-weight: 500;
+            transition: all 0.3s ease;
+        }
+
+        .project-links a:hover {
+            color: var(--text-primary);
+        }
+
+        /* Contact Section */
+        .contact-content {
+            text-align: center;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .contact-form {
+            display: grid;
+            gap: 1.5rem;
+            margin-top: 3rem;
+        }
+
+        .form-group {
+            display: grid;
+            gap: 0.5rem;
+        }
+
+        .form-group label {
+            color: var(--text-secondary);
+            font-weight: 500;
+        }
+
+        .form-group input,
+        .form-group textarea {
+            padding: 1rem;
+            background: var(--bg-card);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            color: var(--text-primary);
+            font-family: inherit;
+            transition: all 0.3s ease;
+        }
+
+        .form-group input:focus,
+        .form-group textarea:focus {
+            outline: none;
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 3px rgba(0, 255, 136, 0.1);
+        }
+
+        .form-group textarea {
+            min-height: 120px;
+            resize: vertical;
+        }
+
+        /* Footer */
+        footer {
+            background: var(--bg-secondary);
+            padding: 3rem 2rem 1rem;
+            text-align: center;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .footer-content {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .social-links {
+            display: flex;
+            justify-content: center;
+            gap: 2rem;
+            margin-bottom: 2rem;
+        }
+
+        .social-links a {
+            color: var(--text-secondary);
+            font-size: 1.5rem;
+            transition: all 0.3s ease;
+        }
+
+        .social-links a:hover {
+            color: var(--primary-color);
+            transform: translateY(-3px);
+        }
+
+        /* Animations */
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .fade-in {
+            opacity: 0;
+            transform: translateY(30px);
+            transition: all 0.8s ease;
+        }
+
+        .fade-in.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        /* Responsive Design */
+        @media (max-width: 768px) {
+            .nav-links {
+                display: none;
+            }
+
+            .about-content {
+                grid-template-columns: 1fr;
+                text-align: center;
+            }
+
+            .projects-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .skills-grid {
+                grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            }
+
+            .cta-buttons {
+                flex-direction: column;
+                align-items: center;
+            }
+
+            .hero h1 {
+                font-size: 3rem;
+            }
+        }
+
+        /* Scroll indicator */
+        .scroll-indicator {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 3px;
+            background: var(--gradient-1);
+            transform-origin: left;
+            transform: scaleX(0);
+            z-index: 1001;
+        }
+
+           /* Lightbox Styles */
+        .lightbox {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.9);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .lightbox.active {
+            display: flex;
+            opacity: 1;
+        }
+
+        .lightbox-content {
+            position: relative;
+            max-width: 90%;
+            max-height: 90%;
+            background: white;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+            transform: scale(0.8);
+            transition: transform 0.3s ease;
+        }
+
+        .lightbox.active .lightbox-content {
+            transform: scale(1);
+        }
+
+        .lightbox-image {
+            width: 100%;
+            height: auto;
+            display: block;
+            max-height: 100%;
+            object-fit: contain;
+        }
+
+        .lightbox-close {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(0,0,0,0.7);
+            color: white;
+            border: none;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            font-size: 20px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s ease;
+            z-index: 1001;
+        }
+
+        .lightbox-close:hover {
+            background: rgba(0,0,0,0.9);
+            transform: scale(1.1);
+        }
+
+        .lightbox-title {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: linear-gradient(transparent, rgba(0,0,0,0.8));
+            color: white;
+            padding: 40px 20px 20px;
+            font-size: 18px;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+    <div class="bg-animation"></div>
+    <div class="scroll-indicator" id="scrollIndicator"></div>
+
+    <nav id="navbar">
+        <div class="nav-container">
+            <div class="logo">DR</div>
+            <ul class="nav-links">
+                <li><a href="#home">Home</a></li>
+                <li><a href="#about">About</a></li>
+                <li><a href="#skills">Skills</a></li>
+                <li><a href="#projects">Projects</a></li>
+                <li><a href="#contact">Contact</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <section id="home" class="hero">
+        <div class="hero-content">
+            <h1>Dominique Ricamora</h1>
+            <p class="hero-subtitle">Web Developer & UI/UX Designer</p>
+            <p class="hero-description">
+                I craft digital experiences that blend beautiful design with powerful functionality. 
+                From concept to deployment, I bring ideas to life with clean code and intuitive interfaces.
+            </p>
+            <div class="cta-buttons">
+                <a href="#projects" class="btn btn-primary">View My Work</a>
+                <a href="#contact" class="btn btn-secondary">Get In Touch</a>
+            </div>
+        </div>
+    </section>
+
+    <section id="about" class="fade-in">
+        <h2 class="section-title">About Me</h2>
+        <div class="about-content">
+            <div class="about-image">
+                <img src="img/dominique.jpg" alt="Dominique Ricamora" />
+            </div>
+            <div class="about-text">
+                <h3>Creative Developer with a Passion for Innovation</h3>
+                <p>
+                    With over 20 years of experience in web development and design, I specialize in creating 
+                    seamless digital experiences that captivate users and drive results. My journey began 
+                    with a fascination for both the technical and creative aspects of web development.
+                </p>
+                <p>
+                    I believe in the power of clean, efficient code combined with thoughtful design. 
+                    Whether it's building responsive web applications, designing user interfaces, or 
+                    optimizing performance, I approach every project with attention to detail and 
+                    a commitment to excellence.
+                </p>
+                <p>
+                    When I'm not coding, you can find me exploring new design trends, contributing to 
+                    open-source projects, or mentoring aspiring developers in my local community.
+                </p>
+            </div>
+        </div>
+    </section>
+
+    <section id="skills" class="fade-in">
+        <h2 class="section-title">Skills & Expertise</h2>
+        <div class="skills-grid">
+            <div class="skill-card">
+                <div class="skill-icon">🐘</div>
+                <h3>PHP & Laravel</h3>
+                <p>Building robust server-side applications and APIs with PHP ecosystem</p>
+            </div>
+            <div class="skill-card">
+                <div class="skill-icon">🚀</div>
+                <h3>Node.js & Express</h3>
+                <p>Server-side development with scalable backend architectures</p>
+            </div>
+            <div class="skill-card">
+                <div class="skill-icon">🎨</div>
+                <h3>UI/UX Design</h3>
+                <p>Creating intuitive user experiences with Figma and Adobe Creative Suite</p>
+            </div>
+            <div class="skill-card">
+                <div class="skill-icon">🗄️</div>
+                <h3>Database Design</h3>
+                <p>MySQL, PostgreSQL, and database optimization techniques</p>
+            </div>
+            <div class="skill-card">
+                <div class="skill-icon">☁️</div>
+                <h3>Cloud & DevOps</h3>
+                <p>Cpanel, Docker, and CI/CD pipeline implementation</p>
+            </div>
+            
+        </div>
+    </section>
+
+    <section id="projects" class="fade-in">
+        <h2 class="section-title">Featured Projects</h2>
+        <div class="projects-grid">
+            <div class="project-card">
+                <div class="project-image">
+                    <img src="img/projects/cornholethumb.jpg" alt="E-commerce Platform" />
+                </div>
+                <div class="project-content">
+                    <h3 class="project-title">Play Cornhole</h3>
+                    <p class="project-description">
+                        A full-featured e-commerce solution using shopify with real-time inventory management, 
+                        payment processing, and advanced analytics dashboard.
+                    </p>
+                    <div class="project-tags">
+                        <span class="tag">React</span>
+                        <span class="tag">Shopify</span>                       
+                        <span class="tag">Custom Theme</span>
+                    </div>
+                    <div class="project-links"> 
+                        <a href="#" onclick="openLightbox('img/projects/cornhole.png')">View Screenshot</a>
+                                  
+              
+                    </div>
+                </div>
+            </div>
+
+            <div class="project-card">
+                <div class="project-image">
+                    <img src="img/projects/elakaithumb.jpg" alt="E-commerce Platform" />
+                </div>
+                <div class="project-content">
+                    <h3 class="project-title">Elakai</h3>
+                    <p class="project-description">
+                        A full-featured e-commerce solution using shopify with real-time inventory management, 
+                        payment processing, and advanced analytics dashboard.
+                    </p>
+                    <div class="project-tags">
+                        <span class="tag">React</span>
+                        <span class="tag">Shopify</span>                        
+                        <span class="tag">Custom Theme</span>
+                    </div>
+                    <div class="project-links">                       
+                        <a href="#" onclick="openLightbox('img/projects/elakai.png')">View Screenshot</a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="project-card">
+                <div class="project-image">
+                    <img src="img/projects/storemiamithumb.jpg" alt="E-commerce Platform" />
+                </div>
+                <div class="project-content">
+                    <h3 class="project-title">Store Miami</h3>
+                    <p class="project-description">
+                        A full-featured e-commerce solution using Wordpress and Woo Commerce with real-time inventory management, 
+                        payment processing, and advanced analytics dashboard.
+                    </p>
+                    <div class="project-tags">
+                        <span class="tag">Wordpress</span>
+                        <span class="tag">Woo Commerce</span>
+                        <span class="tag">Elementor</span>
+                        <span class="tag">Custom Theme</span>
+                    </div>
+                    <div class="project-links">                       
+                        <a href="#" onclick="openLightbox('img/projects/storemiami.png')">View Screenshot</a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="project-card">
+                <div class="project-image">
+                    <img src="img/projects/gustoautothumb.jpg" alt="E-commerce Platform" />
+                </div>
+                <div class="project-content">
+                    <h3 class="project-title">Gusto Auto</h3>
+                    <p class="project-description">
+                        A full-featured car leasing solution using Wordpress and Elementor.
+                    </p>
+                    <div class="project-tags">
+                        <span class="tag">Wordpress</span>
+                        <span class="tag">Elementor</span>
+                        <span class="tag">Custom Theme</span>
+                    </div>
+                    <div class="project-links">                       
+                        <a href="#" onclick="openLightbox('img/projects/gustoauto.png')">View Screenshot</a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="project-card">
+                <div class="project-image">
+                    <img src="img/projects/virtuacorethumb.jpg" alt="Business Card Site" />
+                </div>
+                <div class="project-content">
+                    <h3 class="project-title">Virtua Core</h3>
+                    <p class="project-description">
+                        A BPO Company Site with all services and contact forms.
+                    </p>
+                    <div class="project-tags">
+                        <span class="tag">Wordpress</span>
+                        <span class="tag">Elementor</span>
+                        <span class="tag">Custom Theme</span>
+                    </div>
+                    <div class="project-links">                       
+                        <a href="#" onclick="openLightbox('img/projects/virtuacore.png')">View Screenshot</a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="project-card">
+                <div class="project-image">
+                    <img src="img/projects/adimoranthumb.jpg" alt="Business Card Site" />
+                </div>
+                <div class="project-content">
+                    <h3 class="project-title">Adi Moran</h3>
+                    <p class="project-description">
+                        A Personal Site with all services and contact forms.
+                    </p>
+                    <div class="project-tags">
+                        <span class="tag">Wordpress</span>
+                        <span class="tag">Elementor</span>
+                        <span class="tag">Custom Theme</span>
+                    </div>
+                    <div class="project-links">                       
+                        <a href="#" onclick="openLightbox('img/projects/adimoran.png')">View Screenshot</a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="project-card">
+                <div class="project-image">
+                    <img src="img/projects/jbellathumb.jpg" alt="Real Estate Site" />
+                </div>
+                <div class="project-content">
+                    <h3 class="project-title">Jbella Realty</h3>
+                    <p class="project-description">
+                        A Reat Estate Site with IDX and MLS Integration, all features and contact forms.
+                    </p>
+                    <div class="project-tags">
+                        <span class="tag">Wordpress</span>
+                        <span class="tag">Elementor</span>
+                        <span class="tag">Custom Theme</span>
+                    </div>
+                    <div class="project-links">                       
+                        <a href="#" onclick="openLightbox('img/projects/jbella.jpg')">View Screenshot</a>
+                    </div>
+                </div>
+            </div>
+
+             <div class="project-card">
+                <div class="project-image">
+                    <img src="img/projects/hostingthumb.jpg" alt="Web Hosting Site" />
+                </div>
+                <div class="project-content">
+                    <h3 class="project-title">Hosting Kosher</h3>
+                    <p class="project-description">
+                        A Web Hosting Site With E-commerce and All Features.
+                    </p>
+                    <div class="project-tags">
+                        <span class="tag">Wordpress</span>
+                        <span class="tag">Woo Commerce</span>
+                        <span class="tag">Elementor</span>
+                        <span class="tag">Custom Theme</span>
+                    </div>
+                    <div class="project-links">                       
+                        <a href="#" onclick="openLightbox('img/projects/hosting.jpg')">View Screenshot</a>
+                    </div>
+                </div>
+            </div>
+
+             <div class="project-card">
+                <div class="project-image">
+                    <img src="img/projects/inspurothumb.jpg" alt="CBD Oil Site" />
+                </div>
+                <div class="project-content">
+                    <h3 class="project-title">Inspuro</h3>
+                    <p class="project-description">
+                        A CBD Oil Site With E-commerce and All Features.
+                    </p>
+                    <div class="project-tags">
+                        <span class="tag">Wordpress</span>
+                        <span class="tag">Woo Commerce</span>
+                        <span class="tag">Elementor</span>
+                        <span class="tag">Custom Theme</span>
+                    </div>
+                    <div class="project-links">                       
+                        <a href="#" onclick="openLightbox('img/projects/inspuro.jpg')">View Screenshot</a>
+                    </div>
+                </div>
+            </div>
+
+             <div class="project-card">
+                <div class="project-image">
+                    <img src="img/projects/rgehotelthumb.jpg" alt="CBD Oil Site" />
+                </div>
+                <div class="project-content">
+                    <h3 class="project-title">RGE Hotel</h3>
+                    <p class="project-description">
+                        A Hotel Site With Booking System and All Features.
+                    </p>
+                    <div class="project-tags">
+                        <span class="tag">Wordpress</span>
+                        <span class="tag">Woo Commerce</span>
+                        <span class="tag">Elementor</span>
+                        <span class="tag">Custom Theme</span>
+                    </div>
+                    <div class="project-links">                       
+                        <a href="#" onclick="openLightbox('img/projects/rgehotel.png')">View Screenshot</a>
+                    </div>
+                </div>
+            </div>
+
+           
+
+            
+        </div>
+    </section>
+
+    <section id="contact" class="fade-in">
+        <h2 class="section-title">Let's Work Together</h2>
+        <div class="contact-content">
+            <p>
+                Ready to bring your ideas to life? I'm always excited to work on new projects 
+                and collaborate with fellow creatives and entrepreneurs.
+            </p>
+            <form class="contact-form" action="mailer.php" method="POST">
+                <div class="form-group">
+                    <label for="name">Name</label>
+                    <input type="text" id="name" name="name" required>
+                </div>
+                <div class="form-group">
+                    <label for="email">Email</label>
+                    <input type="email" id="email" name="email" required>
+                </div>
+                <div class="form-group">
+                    <label for="message">Message</label>
+                    <textarea id="message" name="message" required></textarea>
+                </div>
+                <button type="submit" class="btn btn-primary">Send Message</button>
+            </form>
+        </div>
+    </section>
+
+    <footer>
+        <div class="footer-content">
+           
+            <p>&copy; 2025 Dominique Ricamora. All rights reserved.</p>
+        </div>
+    </footer>
+
+      <!-- Lightbox Modal -->
+    <div id="lightbox" class="lightbox" onclick="closeLightbox(event)">
+        <div class="lightbox-content">
+            <button class="lightbox-close" onclick="closeLightbox()">&times;</button>
+            <img id="lightbox-image" class="lightbox-image" src="" alt="">
+            <div id="lightbox-title" class="lightbox-title"></div>
+        </div>
+    </div>
+
+    <script>
+        // Smooth scrolling
+        document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+            anchor.addEventListener('click', function (e) {
+                e.preventDefault();
+                const target = document.querySelector(this.getAttribute('href'));
+                if (target) {
+                    target.scrollIntoView({
+                        behavior: 'smooth',
+                        block: 'start'
+                    });
+                }
+            });
+        });
+
+        // Navbar scroll effect
+        window.addEventListener('scroll', () => {
+            const navbar = document.getElementById('navbar');
+            const scrolled = window.scrollY > 100;
+            navbar.classList.toggle('scrolled', scrolled);
+        });
+
+        // Scroll progress indicator
+        window.addEventListener('scroll', () => {
+            const scrollIndicator = document.getElementById('scrollIndicator');
+            const scrollTop = document.documentElement.scrollTop;
+            const scrollHeight = document.documentElement.scrollHeight - document.documentElement.clientHeight;
+            const scrollPercent = (scrollTop / scrollHeight);
+            scrollIndicator.style.transform = `scaleX(${scrollPercent})`;
+        });
+
+        // Fade in animation on scroll
+        const observerOptions = {
+            threshold: 0.1,
+            rootMargin: '0px 0px -50px 0px'
+        };
+
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('visible');
+                }
+            });
+        }, observerOptions);
+
+        document.querySelectorAll('.fade-in').forEach(el => {
+            observer.observe(el);
+        });
+
+        // Form submission
+        document.querySelector('.contact-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            
+            // Get form data
+            const formData = new FormData(e.target);
+            const name = formData.get('name');
+            const email = formData.get('email');
+            const message = formData.get('message');
+            
+            // Simple validation
+            if (name && email && message) {
+
+                alert('Thank you for your message! I\'ll get back to you soon.');
+                 document.querySelector('.contact-form').submit()
+            } else {
+                alert('Please fill in all fields.');
+            }
+        });
+
+        // Add hover effect to skill cards
+        document.querySelectorAll('.skill-card').forEach(card => {
+            card.addEventListener('mouseenter', () => {
+                card.style.transform = 'translateY(-10px) scale(1.02)';
+            });
+            
+            card.addEventListener('mouseleave', () => {
+                card.style.transform = 'translateY(0) scale(1)';
+            });
+        });
+
+        // Parallax effect for hero section
+        window.addEventListener('scroll', () => {
+            const scrolled = window.pageYOffset;
+            const hero = document.querySelector('.hero');
+            const rate = scrolled * -0.5;
+            hero.style.transform = `translateY(${rate}px)`;
+        });
+
+         function openLightbox(imageSrc, title) {
+            const lightbox = document.getElementById('lightbox');
+            const lightboxImage = document.getElementById('lightbox-image');
+            const lightboxTitle = document.getElementById('lightbox-title');
+            
+            lightboxImage.src = imageSrc;
+            lightboxTitle.textContent = title;
+            
+            lightbox.classList.add('active');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeLightbox(event) {
+            if (event && event.target !== event.currentTarget && event.type === 'click') {
+                return;
+            }
+            
+            const lightbox = document.getElementById('lightbox');
+            lightbox.classList.remove('active');
+            document.body.style.overflow = 'auto';
+        }
+
+        // Close on Escape key
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') {
+                closeLightbox();
+            }
+        });
+    </script>
+</body>
+</html>
