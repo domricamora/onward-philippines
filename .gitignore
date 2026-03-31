@@ -3,6 +3,8 @@ node_modules/
 dist/
 
 error_log
+*.sql
+portfolio/RGE-Hotel-*.png
 
 .DS_Store
 Thumbs.db
