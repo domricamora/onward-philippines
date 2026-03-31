@@ -814,6 +814,58 @@ th.is-sortable.is-sorted-desc::after {
     margin-bottom: 0;
 }
 
+.member-summary-card {
+    min-height: 178px;
+    margin-bottom: 0;
+    border-radius: 20px;
+    overflow: hidden;
+}
+
+.member-summary-card .inner {
+    max-width: 72%;
+}
+
+.member-summary-card .inner h3 {
+    font-size: clamp(2rem, 4vw, 2.9rem);
+    margin-bottom: 0.45rem;
+}
+
+.member-summary-card .inner p {
+    font-size: 1rem;
+    line-height: 1.45;
+    max-width: 32rem;
+}
+
+.member-summary-card .small-box-icon {
+    opacity: 0.22;
+    transform: scale(1.25);
+}
+
+.member-summary-card .small-box-footer {
+    font-weight: 700;
+    letter-spacing: 0.01em;
+}
+
+.member-summary-card-paid {
+    background: linear-gradient(135deg, #0f766e 0%, #14b8a6 55%, #67e8f9 100%);
+    color: #f4fffd;
+}
+
+.member-summary-card-unpaid {
+    background: linear-gradient(135deg, #b45309 0%, #f59e0b 55%, #fcd34d 100%);
+    color: #2a1600;
+}
+
+.member-summary-card-unpaid .small-box-footer {
+    color: #2a1600 !important;
+}
+
+@media (max-width: 991.98px) {
+    .member-summary-card .inner {
+        max-width: 100%;
+    }
+}
+
 .dropdown-menu {
     backdrop-filter: blur(16px);
 }
