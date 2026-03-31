@@ -8,13 +8,28 @@ $currentUser = Auth::requireLogin(3.0);
 $memberRepository = new MemberRepository($conn);
 
 $statusKey = isset($memberStatusFilter) ? strtolower((string) $memberStatusFilter) : '';
-$statusCounts = $memberRepository->statusCounts();
+$statusCounts = [
+    'all' => 0,
+    'active' => 0,
+    'used' => 0,
+    'restructured' => 0,
+    'forfeited' => 0,
+];
+$members = [];
+$pageError = '';
 
-if ($statusKey === 'active') {
-    $members = $memberRepository->listCurrentMembers();
-    $statusCounts['active'] = $memberRepository->countCurrentMembers();
-} else {
-    $members = $memberRepository->listDirectoryMembers($statusKey !== '' ? $statusKey : null, '');
+try {
+    $statusCounts = $memberRepository->statusCounts();
+
+    if ($statusKey === 'active') {
+        $members = $memberRepository->listCurrentMembers();
+        $statusCounts['active'] = $memberRepository->countCurrentMembers();
+    } else {
+        $members = $memberRepository->listDirectoryMembers($statusKey !== '' ? $statusKey : null, '');
+    }
+} catch (Throwable $exception) {
+    error_log('Member table load failed: ' . $exception->getMessage());
+    $pageError = 'The member list is temporarily unavailable.';
 }
 
 $statusMeta = [
@@ -82,6 +97,9 @@ function directoryStatusBadge(string $status): string
                                     <h3 class="card-title"><?php echo htmlspecialchars($currentMeta['badge']); ?></h3>
                                 </div>
                                 <div class="card-body">
+                                    <?php if ($pageError !== '') { ?>
+                                        <div class="alert alert-danger" role="alert"><?php echo htmlspecialchars($pageError); ?></div>
+                                    <?php } ?>
                                     <table class="table table-bordered" data-page-size="50" data-title="<?php echo htmlspecialchars($currentMeta['label']); ?>">
                                         <thead>
                                             <tr>

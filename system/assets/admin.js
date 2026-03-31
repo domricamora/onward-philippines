@@ -297,6 +297,8 @@ const OnwardAdmin = (() => {
                 table.id = `onward-table-${index + 1}`;
             }
 
+             table.dataset.pageSize = "50";
+
             initPaginatedTable(table, {
                 pageSize: 50
             });

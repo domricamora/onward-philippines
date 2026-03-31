@@ -1,6 +1,22 @@
 <?php
 declare(strict_types=1);
 
+function bindStatementParams(mysqli_stmt $statement, string $types, array $params): void
+{
+    if ($types === '') {
+        return;
+    }
+
+    $bindArguments = [$types];
+
+    foreach ($params as $index => $value) {
+        $params[$index] = $value;
+        $bindArguments[] = &$params[$index];
+    }
+
+    call_user_func_array([$statement, 'bind_param'], $bindArguments);
+}
+
 final class EmployeeRepository
 {
     private mysqli $db;
@@ -259,9 +275,7 @@ final class EmployeeRepository
             return [];
         }
 
-        if ($types !== '') {
-            $statement->bind_param($types, ...$params);
-        }
+        bindStatementParams($statement, $types, $params);
 
         $statement->execute();
         $result = $statement->get_result();
@@ -339,9 +353,7 @@ final class MemberRepository
             return [];
         }
 
-        if ($types !== '') {
-            $statement->bind_param($types, ...$params);
-        }
+        bindStatementParams($statement, $types, $params);
 
         $statement->execute();
         $result = $statement->get_result();
@@ -410,9 +422,7 @@ final class MemberRepository
             return [];
         }
 
-        if ($types !== '') {
-            $statement->bind_param($types, ...$params);
-        }
+        bindStatementParams($statement, $types, $params);
 
         $statement->execute();
         $result = $statement->get_result();
@@ -425,83 +435,79 @@ final class MemberRepository
     public function listCurrentMembers(string $search = ''): array
     {
         $today = date('m/d/Y');
-        $query = [
-            'SELECT DISTINCT',
-            '    m.memberId,',
-            "    CONCAT_WS(' ', m.firstName, m.middleName, m.lastName) AS memberName,",
-            '    COALESCE(NULLIF(m.cellPhone1, \'\'), \'\') AS cellPhone1,',
-            '    COALESCE(m.age, \'\') AS age,',
-            '    COALESCE(NULLIF(m.sex, \'\'), \'\') AS sex,',
-            '    COALESCE(NULLIF(m.note, \'\'), \'\') AS note,',
-            '    COALESCE(NULLIF(m.status, \'\'), \'\') AS status,',
-            '    md.membershipId',
-            'FROM membertbl m',
-            'INNER JOIN membershipdata md ON md.memberId = m.memberId',
-            'WHERE LOWER(COALESCE(NULLIF(m.status, \'\'), \'\')) != ?',
-            'AND EXISTS (SELECT 1 FROM paymenttbl p WHERE p.memberId = m.memberId)',
-            'AND NOT EXISTS (',
-            '    SELECT 1',
-            '    FROM paymenttbl p_due',
-            "    WHERE p_due.memberId = m.memberId",
-            "      AND p_due.status = 'unpaid'",
-            "      AND STR_TO_DATE(p_due.dueDate, '%m/%d/%Y') < STR_TO_DATE(?, '%m/%d/%Y')",
-            ')',
-        ];
-
-        $types = 'ss';
-        $params = ['used', $today];
+        $todayEscaped = $this->db->real_escape_string($today);
+        $searchSql = '';
 
         if ($search !== '') {
-            $query[] = 'AND CONCAT_WS(\' \', m.firstName, m.middleName, m.lastName) LIKE ?';
-            $types .= 's';
-            $params[] = '%' . $search . '%';
+            $searchEscaped = $this->db->real_escape_string('%' . $search . '%');
+            $searchSql = " AND CONCAT_WS(' ', m.firstName, m.middleName, m.lastName) LIKE '{$searchEscaped}'";
         }
 
-        $query[] = 'ORDER BY m.lastName ASC, m.firstName ASC, m.memberId DESC';
+        $sql = "
+            SELECT
+                m.memberId,
+                CONCAT_WS(' ', m.firstName, m.middleName, m.lastName) AS memberName,
+                COALESCE(NULLIF(m.cellPhone1, ''), '') AS cellPhone1,
+                COALESCE(m.age, '') AS age,
+                COALESCE(NULLIF(m.sex, ''), '') AS sex,
+                COALESCE(NULLIF(m.note, ''), '') AS note,
+                COALESCE(NULLIF(m.status, ''), '') AS status,
+                MAX(md.membershipId) AS membershipId
+            FROM membertbl m
+            INNER JOIN membershipdata md ON md.memberId = m.memberId
+            INNER JOIN (
+                SELECT DISTINCT memberId
+                FROM paymenttbl
+            ) paid_members ON paid_members.memberId = m.memberId
+            LEFT JOIN (
+                SELECT DISTINCT memberId
+                FROM paymenttbl
+                WHERE status = 'unpaid'
+                  AND STR_TO_DATE(dueDate, '%m/%d/%Y') < STR_TO_DATE('{$todayEscaped}', '%m/%d/%Y')
+            ) overdue_members ON overdue_members.memberId = m.memberId
+            WHERE LOWER(COALESCE(NULLIF(m.status, ''), '')) != 'used'
+              AND overdue_members.memberId IS NULL
+              {$searchSql}
+            GROUP BY m.memberId, m.firstName, m.middleName, m.lastName, m.cellPhone1, m.age, m.sex, m.note, m.status
+            ORDER BY m.lastName ASC, m.firstName ASC, m.memberId DESC
+        ";
 
-        $statement = $this->db->prepare(implode(' ', $query));
+        $result = $this->db->query($sql);
 
-        if (!$statement) {
+        if (!$result) {
             return [];
         }
 
-        $statement->bind_param($types, ...$params);
-        $statement->execute();
-        $result = $statement->get_result();
-        $members = $result ? $result->fetch_all(MYSQLI_ASSOC) : [];
-        $statement->close();
-
-        return $members;
+        return $result->fetch_all(MYSQLI_ASSOC);
     }
 
     public function countCurrentMembers(): int
     {
         $today = date('m/d/Y');
-        $statement = $this->db->prepare(
+        $todayEscaped = $this->db->real_escape_string($today);
+        $result = $this->db->query(
             "SELECT COUNT(DISTINCT m.memberId) AS total
              FROM membertbl m
              INNER JOIN membershipdata md ON md.memberId = m.memberId
-             WHERE LOWER(COALESCE(NULLIF(m.status, ''), '')) != ?
-               AND EXISTS (SELECT 1 FROM paymenttbl p WHERE p.memberId = m.memberId)
-               AND NOT EXISTS (
-                   SELECT 1
-                   FROM paymenttbl p_due
-                   WHERE p_due.memberId = m.memberId
-                     AND p_due.status = 'unpaid'
-                     AND STR_TO_DATE(p_due.dueDate, '%m/%d/%Y') < STR_TO_DATE(?, '%m/%d/%Y')
-               )"
+             INNER JOIN (
+                 SELECT DISTINCT memberId
+                 FROM paymenttbl
+             ) paid_members ON paid_members.memberId = m.memberId
+             LEFT JOIN (
+                 SELECT DISTINCT memberId
+                 FROM paymenttbl
+                 WHERE status = 'unpaid'
+                   AND STR_TO_DATE(dueDate, '%m/%d/%Y') < STR_TO_DATE('{$todayEscaped}', '%m/%d/%Y')
+             ) overdue_members ON overdue_members.memberId = m.memberId
+             WHERE LOWER(COALESCE(NULLIF(m.status, ''), '')) != 'used'
+               AND overdue_members.memberId IS NULL"
         );
 
-        if (!$statement) {
+        if (!$result) {
             return 0;
         }
 
-        $usedStatus = 'used';
-        $statement->bind_param('ss', $usedStatus, $today);
-        $statement->execute();
-        $result = $statement->get_result();
         $row = $result ? $result->fetch_assoc() : null;
-        $statement->close();
 
         return (int) ($row['total'] ?? 0);
     }
@@ -810,9 +816,7 @@ final class MemberRepository
             return 0;
         }
 
-        if ($types !== '') {
-            $statement->bind_param($types, ...$params);
-        }
+        bindStatementParams($statement, $types, $params);
 
         $statement->execute();
         $result = $statement->get_result();
@@ -896,7 +900,7 @@ final class PaymentRepository
             return [];
         }
 
-        $statement->bind_param($types, ...$params);
+        bindStatementParams($statement, $types, $params);
         $statement->execute();
         $result = $statement->get_result();
         $payments = $result ? $result->fetch_all(MYSQLI_ASSOC) : [];
@@ -984,7 +988,7 @@ final class PaymentRepository
             return [];
         }
 
-        $statement->bind_param($types, ...$dates);
+        bindStatementParams($statement, $types, $dates);
         $statement->execute();
         $result = $statement->get_result();
         $payments = $result ? $result->fetch_all(MYSQLI_ASSOC) : [];
@@ -1189,7 +1193,7 @@ final class PaymentRepository
             return [];
         }
 
-        $statement->bind_param($types, ...$qualifiedMemberIds);
+        bindStatementParams($statement, $types, $qualifiedMemberIds);
         $statement->execute();
         $result = $statement->get_result();
         $accounts = $result ? $result->fetch_all(MYSQLI_ASSOC) : [];
@@ -1947,7 +1951,7 @@ final class PaymentRepository
             return [];
         }
 
-        $statement->bind_param($types, ...$dates);
+        bindStatementParams($statement, $types, $dates);
         $statement->execute();
         $result = $statement->get_result();
         $payments = $result ? $result->fetch_all(MYSQLI_ASSOC) : [];
@@ -1989,7 +1993,7 @@ final class PaymentRepository
             return [];
         }
 
-        $statement->bind_param($types, ...$dates);
+        bindStatementParams($statement, $types, $dates);
         $statement->execute();
         $result = $statement->get_result();
         $payments = $result ? $result->fetch_all(MYSQLI_ASSOC) : [];
@@ -2221,9 +2225,7 @@ final class ReportRepository
             return [];
         }
 
-        if ($types !== '') {
-            $statement->bind_param($types, ...$params);
-        }
+        bindStatementParams($statement, $types, $params);
 
         $statement->execute();
         $result = $statement->get_result();
@@ -2253,9 +2255,7 @@ final class ReportRepository
             return [];
         }
 
-        if ($types !== '') {
-            $statement->bind_param($types, ...$params);
-        }
+        bindStatementParams($statement, $types, $params);
 
         $statement->execute();
         $result = $statement->get_result();

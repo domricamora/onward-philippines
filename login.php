@@ -3,26 +3,45 @@ require_once __DIR__ . '/system/lib/Auth.php';
 
 Auth::start();
 
-$hostname = gethostbyaddr($_SERVER['REMOTE_ADDR']);
-if ($hostname === 'Spectre') {
-    $host = 'localhost';
-    $user = 'root';
-    $pass = '';
-    $dbname = 'gofdb';
-} else {
-    $host = 'localhost';
-    $user = 'jeakadpz_admin';
-    $pass = 'V!d--$-l$yxU';
-    $dbname = 'jeakadpz_gohDb';
+$serverName = 'localhost';
+$defaultUser = 'jeakadpz_admin';
+$defaultPass = 'V!d--$-l$yxU';
+$defaultDatabase = 'jeakadpz_gohDb';
+
+$httpHost = strtolower((string) ($_SERVER['HTTP_HOST'] ?? ''));
+$serverAddr = (string) ($_SERVER['SERVER_ADDR'] ?? '');
+$remoteAddr = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
+
+$isLocalEnvironment =
+    $httpHost === 'localhost'
+    || $httpHost === '127.0.0.1'
+    || strpos($httpHost, 'localhost:') === 0
+    || strpos($httpHost, '127.0.0.1:') === 0
+    || $serverAddr === '127.0.0.1'
+    || $serverAddr === '::1'
+    || $remoteAddr === '127.0.0.1'
+    || $remoteAddr === '::1';
+
+if ($isLocalEnvironment) {
+    $defaultUser = 'root';
+    $defaultPass = '';
+    $defaultDatabase = 'gofdb';
 }
+
+$host = getenv('DB_HOST') ?: $serverName;
+$user = getenv('DB_USER') ?: $defaultUser;
+$pass = getenv('DB_PASS') !== false ? getenv('DB_PASS') : $defaultPass;
+$dbname = getenv('DB_NAME') ?: $defaultDatabase;
 
 $errorMessage = '';
 
 try {
-    $pdo = new PDO("mysql:host=$host;dbname=$dbname", $user, $pass);
+    $pdo = new PDO("mysql:host=$host;dbname=$dbname;charset=utf8mb4", $user, $pass);
     $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 } catch (PDOException $exception) {
-    die('Could not connect to the database: ' . $exception->getMessage());
+    error_log('Login database connection failed: ' . $exception->getMessage());
+    http_response_code(500);
+    exit('Database connection error.');
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
