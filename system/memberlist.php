@@ -16,9 +16,7 @@ $backUrl = $returnTarget === 'coordinators' ? 'coordinatortable.php' : 'index.ph
 $members = $memberRepository->listMembers($employeeId, $action, '');
 $memberStats = $memberRepository->memberStats($employeeId);
 $employeeName = $employeeId ? $employeeRepository->findNameById($employeeId) : 'All';
-
-function memberStatusBadge(string $status): string
-{
+$renderMemberStatusBadge = static function (string $status): string {
     $normalized = strtolower(trim($status));
     $className = 'is-default';
 
@@ -35,7 +33,7 @@ function memberStatusBadge(string $status): string
     $label = $status !== '' ? $status : 'No Status';
 
     return '<span class="member-status-badge ' . $className . '">' . htmlspecialchars($label) . '</span>';
-}
+};
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -145,7 +143,7 @@ function memberStatusBadge(string $status): string
                                                         <?php } ?>
                                                     </td>
                                                     <td><?php echo htmlspecialchars((string) $member['note']); ?></td>
-                                                    <td><?php echo memberStatusBadge((string) $member['status']); ?></td>
+                                                    <td><?php echo $renderMemberStatusBadge((string) $member['status']); ?></td>
                                                 </tr>
                                             <?php } ?>
                                         </tbody>
