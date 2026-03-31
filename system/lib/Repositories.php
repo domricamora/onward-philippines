@@ -309,6 +309,8 @@ final class MemberRepository
         $query = [
             'SELECT DISTINCT',
             '    m.memberId,',
+            '    m.lastName,',
+            '    m.firstName,',
             "    CONCAT_WS(' ', m.firstName, m.middleName, m.lastName) AS memberName,",
             '    COALESCE(NULLIF(m.note, \'\'), \'\') AS note,',
             '    COALESCE(NULLIF(m.status, \'\'), \'\') AS status,',
