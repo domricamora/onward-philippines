@@ -1,98 +1,61 @@
 <?php
 session_start();
-if(isset( $_SESSION['username'])){
-    if($_SESSION['userLevel']<=3){
-        if($_POST){
-            if($_POST["formname"]=="addnewmember"){
-                 include('../conn.php');
-                   $fname = $_POST["firstName"];
-                   $mname = $_POST["middleName"];
-                   $lname = $_POST["lastName"];
-                 $sqlsearch="SELECT * FROM membertbl WHERE firstName = '$fname' AND middleName = '$mname' AND lastName = '$lname'";
-               
-                 $results = $conn->query($sqlsearch);                                            
-                while ($row = mysqli_fetch_array($results)) {
-                 $exist = 1;                             
-               
-                }
-                if($exist==1)
-                    {
-                        
-                        
-                      ?><script>alert("Name Exists In Database");
-                            setTimeout("location.href = 'newmember.php';", 1500);
-                        </script>
-                        <?php 
-         
-                    }else{
-               
-                $sql = "INSERT INTO membertbl (firstName, middleName, lastName, suffix, birthDate, birthPlace, age, sex, civilStatus, nationality, facebook, cellPhone1, cellPhone2, address, occupation, employer, workAddress, workId) VALUES 
-                ('".$_POST["firstName"]."',
-                '".$_POST["middleName"]."', 
-                '".$_POST["lastName"]."',
-                '".$_POST["suffix"]."',
-                '".$_POST["birthDate"]."',
-                '".$_POST["birthPlace"]."',
-                '".$_POST["age"]."',
-                '".$_POST["sex"]."',
-                '".$_POST["civilStatus"]."',
-                '".$_POST["nationality"]."',
-                '".$_POST["facebook"]."',
-                '".$_POST["cellPhone1"]."',
-                '".$_POST["cellPhone2"]."',
-                '".$_POST["address"]."',
-                '".$_POST["occupation"]."',
-                '".$_POST["employer"]."',
-                '".$_POST["workAddress"]."',
-                '".$_POST["workId"]."')";
-               if ($conn->query($sql) === TRUE) {
-                $last_id = $conn->insert_id;   
-                echo "<script>alert('New Member Added to System".$last_id."');</script>";
-                header("Location: ../system/newmembership.php?memberId=".$last_id);
-              } else {
-                echo "<script>alert('Error Adding Member to System');</script>"; 
-              };
-                    };
-            };
-            };
 
+require_once __DIR__ . '/bootstrap.php';
+require_once __DIR__ . '/footerfunctions.php';
+
+Auth::requireLogin(3.0);
+
+$memberRepository = new MemberRepository($conn);
+$errorMessage = '';
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['formname'] ?? '') === 'addnewmember') {
+    $payload = [
+        'firstName' => trim((string) $_POST['firstName']),
+        'middleName' => trim((string) $_POST['middleName']),
+        'lastName' => trim((string) $_POST['lastName']),
+        'suffix' => trim((string) $_POST['suffix']),
+        'birthDate' => trim((string) $_POST['birthDate']),
+        'birthPlace' => trim((string) $_POST['birthPlace']),
+        'age' => trim((string) $_POST['age']),
+        'sex' => trim((string) $_POST['sex']),
+        'civilStatus' => trim((string) $_POST['civilStatus']),
+        'nationality' => trim((string) $_POST['nationality']),
+        'facebook' => trim((string) $_POST['facebook']),
+        'cellPhone1' => trim((string) $_POST['cellPhone1']),
+        'cellPhone2' => trim((string) $_POST['cellPhone2']),
+        'address' => trim((string) $_POST['address']),
+        'occupation' => trim((string) $_POST['occupation']),
+        'employer' => trim((string) $_POST['employer']),
+        'workAddress' => trim((string) $_POST['workAddress']),
+        'workId' => trim((string) $_POST['workId']),
+    ];
+
+    if ($memberRepository->memberExistsByName($payload['firstName'], $payload['middleName'], $payload['lastName'])) {
+        $errorMessage = 'Name already exists in the database.';
+    } else {
+        $newMemberId = $memberRepository->createMember($payload);
+
+        if ($newMemberId !== null) {
+            header('Location: newmembership.php?memberId=' . $newMemberId);
+            exit;
+        }
+
+        $errorMessage = 'Error adding member to the system.';
+    }
+}
 ?>
 <!DOCTYPE html>
-<html lang="en"> <!--begin::Head-->
-<?php
-include_once('head.php');
-?>
-
+<html lang="en">
+<?php include_once 'head.php'; ?>
 <body class="layout-fixed sidebar-expand-lg bg-body-tertiary">
-<script type="text/javascript" src="https://cdn.jsdelivr.net/jquery/latest/jquery.min.js"></script>
-<script type="text/javascript" src="https://cdn.jsdelivr.net/momentjs/latest/moment.min.js"></script>
-<script type="text/javascript" src="https://cdn.jsdelivr.net/npm/daterangepicker/daterangepicker.min.js"></script>
-<link rel="stylesheet" type="text/css" href="https://cdn.jsdelivr.net/npm/daterangepicker/daterangepicker.css" />
-  
-<script>
-$(function() {
-  $('input[name="birthDate"]').daterangepicker({
-    singleDatePicker: true,
-    showDropdowns: true,
-    minYear: 1901,
-    maxYear: parseInt(moment().format('YYYY'),10)
-  }, function(start, end, label) {
-    var years = moment().diff(start, 'years');
-    $('#age').val(years);
-    
-  });
-});
-</script>
-    <!--begin::App Wrapper-->
-    <div class="app-wrapper"> 
+    <div class="app-wrapper">
+        <?php include_once 'header.php'; ?>
+        <?php include_once 'sidebar.php'; ?>
 
-        <?php include_once('header.php'); ?>  
-        <?php include_once('sidebar.php'); ?>
-        
-        <!--begin::App Main-->
-        <main class="app-main"> <!--begin::App Content Header-->
-            <div class="app-content-header"> <!--begin::Container-->
-                <div class="container-fluid"> <!--begin::Row-->
+        <main class="app-main">
+            <div class="app-content-header">
+                <div class="container-fluid">
                     <div class="row">
                         <div class="col-sm-6">
                             <h3 class="mb-0">Add New Member</h3>
@@ -100,208 +63,68 @@ $(function() {
                         <div class="col-sm-6">
                             <ol class="breadcrumb float-sm-end">
                                 <li class="breadcrumb-item"><a href="#">Home</a></li>
-                                <li class="breadcrumb-item active" aria-current="page">
-                                 New Member
-                                </li>
+                                <li class="breadcrumb-item active" aria-current="page">New Member</li>
                             </ol>
                         </div>
-                    </div> <!--end::Row-->
-                </div> <!--end::Container-->
-            </div> <!--end::App Content Header--> <!--begin::App Content-->
-            <div class="app-content"> <!--begin::Container-->
-                <div class="container-fluid"> <!--begin::Row-->
-                    <div class="row g-4"> 
-                        <!--begin::Col-->
-                         <!--begin::Col-->
-                        <div class="col-md-12"> <!--begin::Add new member-->
-                            <div class="card card-info card-outline mb-4"> <!--begin::Header-->
+                    </div>
+                </div>
+            </div>
+
+            <div class="app-content">
+                <div class="container-fluid">
+                    <div class="row g-4">
+                        <div class="col-md-12">
+                            <div class="card card-info card-outline mb-4 page-card">
                                 <div class="card-header">
                                     <div class="card-title">Member's Personal Information</div>
-                                </div> <!--end::Header--> <!--begin::Form-->
-                                <form action="newmember.php" method="post" class="needs-validation" novalidate> <!--begin::Body-->
-                                <input type="hidden" id="formname" name="formname" value="addnewmember" />
-                                    <div class="card-body"> <!--begin::Row-->
-                                        <div class="row g-3"> <!--begin::Col-->
-                                            <div class="col-md-4"> <label for="firstName" class="form-label">First Name</label> <input type="text" class="form-control" id="firstName" name="firstName" value="" required>
-                                                <div class="valid-feedback">Looks good!</div>
-                                            </div> <!--end::Col--> <!--begin::Col-->
-                                            <div class="col-md-4"> <label for="middleName" class="form-label">Middle Name</label> <input type="text" class="form-control" id="middleName" name="middleName" value="" required>
-                                                <div class="valid-feedback">Looks good!</div>
-                                            </div> <!--end::Col--><!--begin::Col-->
-                                            <div class="col-md-4"> <label for="lastName" class="form-label">Last Name</label> <input type="text" class="form-control" id="lastName" name="lastName" value="" required>
-                                                <div class="valid-feedback">Looks good!</div>
-                                            </div> <!--end::Col-->
-
-
-                                            <div class="col-md-2"> <label for="suffix" class="form-label">Suffix</label>
-                                            <select class="form-select" id="suffix" name="suffix" required>
-                                                    <option selected disabled value="">Choose...</option>
-                                                    <option value="Jr.">Jr.</option>
-                                                    <option value="Sr.">Sr.</option>
-                                                    <option value="Mr.">Mr.</option>
-                                                    <option value="Ms.">Ms.</option>
-                                                    <option value="Mrs.">Mrs.</option>
-                                                    <option value="2nd">2nd</option>
-                                                    <option value="3rd.">3rd</option>
-                                            </select>                                            
-                                            </div> <!--end::Col--> <!--begin::Col-->
-                                            <div class="col-md-2">
-                                            <label for="birthDate" class="form-label">Birth Date</label>  
-                                            <input type="text" class="form-control" id="birthDate"  name="birthDate" value="<?php echo date("m/d/Y"); ?>" required />                                                                              
-                                            </div> <!--end::Col--><!--begin::Col-->
-                                            <div class="col-md-4"> <label for="birthPlace" class="form-label">Birthplace</label> <input type="text" class="form-control" id="birthPlace" name="birthPlace" value="" required>
-                                                <div class="valid-feedback">Looks good!</div>
-                                            </div> <!--end::Col-->
-                                            <div class="col-md-2"> <label for="age" class="form-label">Age</label> <input type="text" class="form-control" id="age" name="age" value="" required>
-                                                <div class="valid-feedback">Looks good!</div>
-                                            </div> <!--end::Col-->
-                                            <div class="col-md-2"> <label for="sex" class="form-label">Sex</label>
-                                            <select class="form-select" id="sex" name="sex" required>
-                                                    <option selected disabled value="">Choose...</option>
-                                                    <option value="Male">Male</option>
-                                                    <option value="Female">Female</option>
-                                            </select>    
-                                            <div class="valid-feedback">Looks good!</div>
-                                            </div> <!--end::Col-->
-
-        
-                                            <div class="col-md-2"> <label for="civilStatus" class="form-label">Civil Status</label> 
-                                            <select class="form-select" id="civilStatus" name="civilStatus" required>
-                                                    <option selected disabled value="">Choose...</option>
-                                                    <option value="Single">Single</option>
-                                                    <option value="Married">Married</option>
-                                                    <option value="Widower">Widower</option>
-                                                    <option value="Separated">Separated</option>
-                                            </select>    
-                                            <div class="valid-feedback">Looks good!</div>
-                                            </div> <!--end::Col--> 
-                                             <!--begin::Col-->
-                                             <div class="col-md-2"> <label for="nationality" class="form-label">Nationality</label>
-                                             <select class="form-select" id="nationality" name="nationality" required>
-                                                    <option selected disabled value="">Choose...</option>
-                                                    <option value="Filipino">Filipino</option>
-                                                    <option value="Foreigner">Foreigner</option>
-                                                    <option value="Dual Citezenship">Dual Citezenship</option>
-                                                    <option value="Immigrant">Immigrant</option>
-                                            </select>    
-                                            <div class="valid-feedback">Looks good!</div>
-                                            </div> <!--end::Col-->
-                                            <div class="col-md-2"> <label for="cellphone1" class="form-label">Primary Cell Number</label> <input type="text" class="form-control" id="cellPhone1" name="cellPhone1" value="" required>
-                                                <div class="valid-feedback">Looks good!</div>
-                                            </div> <!--end::Col-->
-                                            <div class="col-md-2"> <label for="cellphone2" class="form-label">Secondary Cell Number</label> <input type="text" class="form-control" id="cellPhone2" name="cellPhone2" value="">
-                                                <div class="valid-feedback">Looks good!</div>
-                                            </div> <!--end::Col-->
-                                           <!--begin::Col-->
-                                            <div class="col-md-4"> <label for="facebook" class="form-label">Facebok Profile</label> <input type="text" class="form-control" id="facebook" name="facebook" value="" required>
-                                                <div class="valid-feedback">Looks good!</div>
-                                            </div> <!--end::Col-->
-                                           
-                                            
-                                            <div class="col-md-12"> <label for="address" class="form-label">Address</label> <input type="text" class="form-control" id="address" name="address" value="" required>
-                                                <div class="valid-feedback">Looks good!</div>
-                                            </div> <!--end::Col--> <!--begin::Col-->
-
-                                             <!--begin::Col-->
-                                             <div class="col-md-4"> <label for="occupation" class="form-label">Occupation</label> <input type="text" class="form-control" id="occupation" name="occupation" value="" required>
-                                                <div class="valid-feedback">Looks good!</div>
-                                            </div> <!--end::Col--> <!--begin::Col-->
-                                            <div class="col-md-4"> <label for="employer" class="form-label">Employer</label> <input type="text" class="form-control" id="employer" name="employer" value="" required>
-                                                <div class="valid-feedback">Looks good!</div>
-                                            </div> <!--end::Col--><!--begin::Col-->
-                                            <div class="col-md-4"> <label for="workId" class="form-label">Work ID Number</label> <input type="text" class="form-control" id="workId" name="workId" value="" required>
-                                                <div class="valid-feedback">Looks good!</div>
-                                            </div> <!--end::Col-->
-
-                                            <div class="col-md-12"> <label for="workAddress" class="form-label">Work Address</label> <input type="text" class="form-control" id="workAddress" name="workAddress" value="" required>
-                                                <div class="valid-feedback">Looks good!</div>
-                                            </div> <!--end::Col--> <!--begin::Col-->
-
-                                            
-                                           
+                                </div>
+                                <form action="newmember.php" method="post" class="needs-validation" novalidate>
+                                    <input type="hidden" id="formname" name="formname" value="addnewmember">
+                                    <div class="card-body">
+                                        <?php if ($errorMessage !== '') { ?>
+                                            <div class="alert alert-danger"><?php echo htmlspecialchars($errorMessage); ?></div>
+                                        <?php } ?>
+                                        <div class="row g-3">
+                                            <div class="col-md-4"><label for="firstName" class="form-label">First Name</label><input type="text" class="form-control" id="firstName" name="firstName" required></div>
+                                            <div class="col-md-4"><label for="middleName" class="form-label">Middle Name</label><input type="text" class="form-control" id="middleName" name="middleName" required></div>
+                                            <div class="col-md-4"><label for="lastName" class="form-label">Last Name</label><input type="text" class="form-control" id="lastName" name="lastName" required></div>
+                                            <div class="col-md-2"><label for="suffix" class="form-label">Suffix</label><input type="text" class="form-control" id="suffix" name="suffix"></div>
+                                            <div class="col-md-2"><label for="birthDate" class="form-label">Birth Date</label><input type="text" class="form-control" id="birthDate" name="birthDate" value="<?php echo date('m/d/Y'); ?>" required></div>
+                                            <div class="col-md-4"><label for="birthPlace" class="form-label">Birthplace</label><input type="text" class="form-control" id="birthPlace" name="birthPlace" required></div>
+                                            <div class="col-md-2"><label for="age" class="form-label">Age</label><input type="text" class="form-control" id="age" name="age" required></div>
+                                            <div class="col-md-2"><label for="sex" class="form-label">Sex</label><input type="text" class="form-control" id="sex" name="sex" required></div>
+                                            <div class="col-md-2"><label for="civilStatus" class="form-label">Civil Status</label><input type="text" class="form-control" id="civilStatus" name="civilStatus" required></div>
+                                            <div class="col-md-2"><label for="nationality" class="form-label">Nationality</label><input type="text" class="form-control" id="nationality" name="nationality" required></div>
+                                            <div class="col-md-2"><label for="cellPhone1" class="form-label">Primary Cell Number</label><input type="text" class="form-control" id="cellPhone1" name="cellPhone1" required></div>
+                                            <div class="col-md-2"><label for="cellPhone2" class="form-label">Secondary Cell Number</label><input type="text" class="form-control" id="cellPhone2" name="cellPhone2"></div>
+                                            <div class="col-md-4"><label for="facebook" class="form-label">Facebook Profile</label><input type="text" class="form-control" id="facebook" name="facebook" required></div>
+                                            <div class="col-md-12"><label for="address" class="form-label">Address</label><input type="text" class="form-control" id="address" name="address" required></div>
+                                            <div class="col-md-4"><label for="occupation" class="form-label">Occupation</label><input type="text" class="form-control" id="occupation" name="occupation" required></div>
+                                            <div class="col-md-4"><label for="employer" class="form-label">Employer</label><input type="text" class="form-control" id="employer" name="employer" required></div>
+                                            <div class="col-md-4"><label for="workId" class="form-label">Work ID Number</label><input type="text" class="form-control" id="workId" name="workId" required></div>
+                                            <div class="col-md-12"><label for="workAddress" class="form-label">Work Address</label><input type="text" class="form-control" id="workAddress" name="workAddress" required></div>
                                             <div class="col-12">
-                                                <div class="form-check"> <input class="form-check-input" type="checkbox" value="" id="invalidCheck" required> <label class="form-check-label" for="invalidCheck">
-                                                I agree that all information entered herein are true and correct
-                                                    </label>
-                                                    <div class="invalid-feedback">
-                                                        You must agree before submitting.
-                                                    </div>
+                                                <div class="form-check">
+                                                    <input class="form-check-input" type="checkbox" value="" id="invalidCheck" required>
+                                                    <label class="form-check-label" for="invalidCheck">I agree that all information entered herein are true and correct</label>
+                                                    <div class="invalid-feedback">You must agree before submitting.</div>
                                                 </div>
-                                            </div> <!--end::Col-->
-                                        </div> <!--end::Row-->
-                                    </div> <!--end::Body--> <!--begin::Footer-->
-                                    <div class="card-footer"> <button class="btn btn-info" name="submit" type="submit" value="submit">Add Member</button> </div> <!--end::Footer-->
-                                </form> <!--end::Form--> <!--begin::JavaScript-->
-                                <script>
-                                    // Example starter JavaScript for disabling form submissions if there are invalid fields
-                                    (() => {
-                                        "use strict";
-
-                                        // Fetch all the forms we want to apply custom Bootstrap validation styles to
-                                        const forms =
-                                            document.querySelectorAll(".needs-validation");
-
-                                        // Loop over them and prevent submission
-                                        Array.from(forms).forEach((form) => {
-                                            form.addEventListener(
-                                                "submit",
-                                                (event) => {
-                                                    if (!form.checkValidity()) {
-                                                        event.preventDefault();
-                                                        event.stopPropagation();
-                                                    }
-
-                                                    form.classList.add("was-validated");
-                                                },
-                                                false
-                                            );
-                                        });
-                                    })();
-                                </script> <!--end::JavaScript-->
-                            </div> <!--end::Form Validation-->
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="card-footer">
+                                        <button class="btn btn-info" name="submit" type="submit" value="submit">Add Member</button>
+                                    </div>
+                                </form>
+                            </div>
                         </div>
-                         <!--end::Col-->
-                    </div> <!--end::Row-->
-                </div> <!--end::Container-->
-            </div> <!--end::App Content-->
-        </main> <!--end::App Main--> <!--begin::Footer-->
-        <?php
-        include_once('footer.php');
-        ?> <!--end::Footer-->
-    </div> <!--end::App Wrapper--> <!--begin::Script--> <!--begin::Third Party Plugin(OverlayScrollbars)-->
-    <script src="https://cdn.jsdelivr.net/npm/overlayscrollbars@2.3.0/browser/overlayscrollbars.browser.es6.min.js" integrity="sha256-H2VM7BKda+v2Z4+DRy69uknwxjyDRhszjXFhsL4gD3w=" crossorigin="anonymous"></script> <!--end::Third Party Plugin(OverlayScrollbars)--><!--begin::Required Plugin(popperjs for Bootstrap 5)-->
-    <script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.11.8/dist/umd/popper.min.js" integrity="sha256-whL0tQWoY1Ku1iskqPFvmZ+CHsvmRWx/PIoEvIeWh4I=" crossorigin="anonymous"></script> <!--end::Required Plugin(popperjs for Bootstrap 5)--><!--begin::Required Plugin(Bootstrap 5)-->
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.min.js" integrity="sha256-YMa+wAM6QkVyz999odX7lPRxkoYAan8suedu4k2Zur8=" crossorigin="anonymous"></script> <!--end::Required Plugin(Bootstrap 5)--><!--begin::Required Plugin(AdminLTE)-->
-    <script src="../../../dist/js/adminlte.js"></script> <!--end::Required Plugin(AdminLTE)--><!--begin::OverlayScrollbars Configure-->
-    <script>
-        const SELECTOR_SIDEBAR_WRAPPER = ".sidebar-wrapper";
-        const Default = {
-            scrollbarTheme: "os-theme-light",
-            scrollbarAutoHide: "leave",
-            scrollbarClickScroll: true,
-        };
-        document.addEventListener("DOMContentLoaded", function() {
-            const sidebarWrapper = document.querySelector(SELECTOR_SIDEBAR_WRAPPER);
-            if (
-                sidebarWrapper &&
-                typeof OverlayScrollbarsGlobal?.OverlayScrollbars !== "undefined"
-            ) {
-                OverlayScrollbarsGlobal.OverlayScrollbars(sidebarWrapper, {
-                    scrollbars: {
-                        theme: Default.scrollbarTheme,
-                        autoHide: Default.scrollbarAutoHide,
-                        clickScroll: Default.scrollbarClickScroll,
-                    },
-                });
-            }
-        });
-    </script> <!--end::OverlayScrollbars Configure--> <!--end::Script-->
-</body><!--end::Body-->
+                    </div>
+                </div>
+            </div>
+        </main>
 
+        <?php include_once 'footer.php'; ?>
+    </div>
+    <?php renderFooterScripts(); ?>
+</body>
 </html>
-<?php
-    };
-} else {  
-    header("Location: ../index.php");
-};
-?>

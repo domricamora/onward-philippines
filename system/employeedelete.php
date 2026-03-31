@@ -1,23 +1,16 @@
 <?php
 session_start();
-if(isset( $_SESSION['username'])){
-  if($_SESSION['userLevel']==1){
-    if(isset( $_GET['employeeId'])){
-      $employeeId=$_GET['employeeId'];
-      if($_SESSION['userLevel'] == 1){
-        include_once('../conn.php');
-        $sql = "DELETE FROM employeetbl WHERE employeeId ='".$employeeId."'";
-        $result = $conn->query($sql);  
-        $conn->close();    
-        if ($result) {
-            header("Location: ../system/employeetable.php");
-         };
-      };
-    } else {
-      header("Location: ../system/employeetable.php");
-    };
-  } else {
-    header("Location: ../index.php");
-  };
-};
-?>
+
+require_once __DIR__ . '/bootstrap.php';
+
+Auth::requireExactUserLevel(1.0);
+
+$employeeId = isset($_GET['employeeId']) ? (int) $_GET['employeeId'] : 0;
+
+if ($employeeId > 0) {
+    $employeeRepository = new EmployeeRepository($conn);
+    $employeeRepository->deleteEmployee($employeeId);
+}
+
+header('Location: ../system/employeetable.php');
+exit;

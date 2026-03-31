@@ -1,95 +1,26 @@
 <?php
-//include_once('headfunctions.php');
 session_start();
-if(isset( $_SESSION['username'])){
-   
-    function getemployeename($employeeId){
 
-        $host = gethostbyaddr($_SERVER['REMOTE_ADDR']);
-        if( gethostname()=="Spectre"){
-          $servername = "localhost";
-          $username = "root";
-          $password = "";
-          $dbname = "gofdb";  
-          }else{
-          $servername = "localhost";
-          $username = "jeakadpz_admin";
-          $password = 'V!d--$-l$yxU';
-          $dbname = "jeakadpz_gohDb";
-          };
-        
-          // Create connection
-          $conn = new mysqli($servername, $username, $password, $dbname);
-          // Check connection
-          if ($conn->connect_error) {
-          die("Connection failed: " . $conn->connect_error);
-          }
-      
-          $sql = "SELECT * FROM employeetbl WHERE employeeId ='".$employeeId."'";
-          $result = $conn->query($sql);
-          
-          if ($result->num_rows > 0) {
-          
-            while($row = $result->fetch_assoc()) {    
-              echo $row["fullName"];   
-             
-            }
-          
-          }
-      }
+require_once __DIR__ . '/bootstrap.php';
+require_once __DIR__ . '/footerfunctions.php';
 
-function getmembername($memberId){
-    $host = gethostbyaddr($_SERVER['REMOTE_ADDR']);
-    if( gethostname()=="Spectre"){
-      $servername = "localhost";
-      $username = "root";
-      $password = "";
-      $dbname = "gofdb";  
-      }else{
-      $servername = "localhost";
-      $username = "jeakadpz_admin";
-      $password = 'V!d--$-l$yxU';
-      $dbname = "jeakadpz_gohDb";
-      };
-    
-    // Create connection
-    $conn = new mysqli($servername, $username, $password, $dbname);
-    // Check connection
-    if ($conn->connect_error) {
-      die("Connection failed: " . $conn->connect_error);
-    }
+$currentUser = Auth::requireLogin();
 
-
-    $sqlresult = 'SELECT * FROM membertbl WHERE memberId ='.$memberId;
-     $results = $conn->query($sqlresult);
-     
-     while ($row = mysqli_fetch_array($results)) { 
-        $fullName = $row["firstName"]." ".$row["middleName"]." ".$row["lastName"];   
-        echo $fullName;       
-        };
-      
-    };
-
-
+$paymentRepository = new PaymentRepository($conn);
+$payments = $paymentRepository->listPaidPayments();
+$total = 0.0;
 ?>
 <!DOCTYPE html>
-<html lang="en"> <!--begin::Head-->
+<html lang="en">
+<?php include_once 'head.php'; ?>
+<body class="layout-fixed sidebar-expand-lg bg-body-tertiary">
+    <div class="app-wrapper">
+        <?php include_once 'header.php'; ?>
+        <?php include_once 'sidebar.php'; ?>
 
-<?php
-include_once('head.php');
-?>
- <!--begin::Body-->
-
-<body class="layout-fixed sidebar-expand-lg bg-body-tertiary"> <!--begin::App Wrapper-->
-
-
-    <div class="app-wrapper"> 
-    <?php include_once('header.php'); ?>  
-    <?php include_once('sidebar.php'); ?>
-        
-        <main class="app-main"> <!--begin::App Content Header-->
-            <div class="app-content-header"> <!--begin::Container-->
-                <div class="container-fluid"> <!--begin::Row-->
+        <main class="app-main">
+            <div class="app-content-header">
+                <div class="container-fluid">
                     <div class="row">
                         <div class="col-sm-6">
                             <h3 class="mb-0">Paid Payments List</h3>
@@ -97,119 +28,73 @@ include_once('head.php');
                         <div class="col-sm-6">
                             <ol class="breadcrumb float-sm-end">
                                 <li class="breadcrumb-item"><a href="#">Home</a></li>
-                                <li class="breadcrumb-item active" aria-current="page">
-                                Paid Payments List
-                                </li>
+                                <li class="breadcrumb-item active" aria-current="page">Paid Payments List</li>
                             </ol>
                         </div>
-                    </div> <!--end::Row-->
-                </div> <!--end::Container-->
-            </div> <!--end::App Content Header--> <!--begin::App Content-->
-            <div class="app-content"> <!--begin::Container-->
-                <div class="container-fluid"> <!--begin::Row-->
+                    </div>
+                </div>
+            </div>
+
+            <div class="app-content">
+                <div class="container-fluid">
                     <div class="row">
                         <div class="col-md-12">
-                            <div class="card mb-6">
+                            <div class="card mb-6 page-card">
                                 <div class="card-header">
                                     <h3 class="card-title">Members Paid Payment List</h3>
-                                </div> <!-- /.card-header -->
+                                </div>
                                 <div class="card-body">
-                                    <table class="table table-bordered">
+                                    <table class="table table-bordered" data-page-size="50" data-title="Paid Payments">
                                         <thead>
                                             <tr>
-                                                <th style="width: 3%">#</th>
-                                                <th style="width: 15%">Member Name</th>
-                                                <th style="width: 15%">Referring Agent / Employee</th>
-                                                <th style="width: 10%">Due Date</th>
-                                                <th style="width: 10%">Payment Date</th>
-                                                <th style="width: 10%">OR Number</th>
-                                                <th style="width: 7%">Amount</th>
+                                                <th style="width: 3%" data-sort-index="0">#</th>
+                                                <th style="width: 15%" data-sort-index="1">Member Name</th>
+                                                <th style="width: 15%" data-sort-index="2">Referring Agent / Employee</th>
+                                                <th style="width: 10%" data-sort-index="3">Due Date</th>
+                                                <th style="width: 10%" data-sort-index="4">Payment Date</th>
+                                                <th style="width: 10%" data-sort-index="5">OR Number</th>
+                                                <th style="width: 7%" data-sort-index="6">Amount</th>
                                                 <th style="width: 20%">Action</th>
-                                               
                                             </tr>
                                         </thead>
                                         <tbody>
-                                            <?php
-                                            include_once('../conn.php');
-                                            $sqlresult = "SELECT * FROM paymenttbl WHERE status ='paid'";
-                                            $results = $conn->query($sqlresult);
-                                            $total = 0;
-                                            $i=1;
-                                            while ($row = mysqli_fetch_array($results)) {
-                                               echo "<tr class=\"align-middle\">";
-                                                echo "<td>" .$i."</td><td>";
-                                                echo getmembername($row['memberId']);                                                
-                                                echo "</td><td>";
-                                                echo getemployeename($row['employeeId']);                                                
-                                                echo "</td><td>".$row['dueDate']."</td><td>".$row['paymentDate']."</td><td>".$row['orNumber']."</td><td>".$row['amount']."</td>";
-                                                echo "<td>";
-                                                ?> <a role="button"  class="btn btn-danger" href="deletepayment.php?paymentId=<?php echo $row['paymentId'];?>&action=deletepayment">Delete Payment</a>
-                                                <a role="button"  class="btn btn-warning" href="editpayment.php?paymentId=<?php echo $row['paymentId'];?>&action=deletepayment">Edit Payment</a>
-                                                <?php 
-                                                echo "</td</tr>";
-                                                $total = $total + $row['amount'];
-                                                $i=$i+1;
-                                            };
-                                             echo "<tr><td colspan=\"6\" align=\"right\">Total</td><td>".$total."</td>";
-                                            
-                                                ?>
+                                            <?php foreach ($payments as $index => $payment) {
+                                                $total += (float) $payment['amount'];
+                                            ?>
+                                                <tr class="align-middle">
+                                                    <td><?php echo $index + 1; ?></td>
+                                                    <td><?php echo htmlspecialchars((string) $payment['memberName']); ?></td>
+                                                    <td><?php echo htmlspecialchars((string) $payment['employeeName']); ?></td>
+                                                    <td><?php echo htmlspecialchars((string) $payment['dueDate']); ?></td>
+                                                    <td><?php echo htmlspecialchars((string) $payment['paymentDate']); ?></td>
+                                                    <td><?php echo htmlspecialchars((string) $payment['orNumber']); ?></td>
+                                                    <td><?php echo htmlspecialchars((string) $payment['amount']); ?></td>
+                                                    <td>
+                                                        <?php if ((float) $currentUser['userLevel'] === 1.0) { ?>
+                                                            <a class="btn btn-danger btn-sm" href="deletepayment.php?paymentId=<?php echo (int) $payment['paymentId']; ?>&action=deletepayment">Delete Payment</a>
+                                                            <a class="btn btn-warning btn-sm" href="editpayment.php?paymentId=<?php echo (int) $payment['paymentId']; ?>&action=deletepayment">Edit Payment</a>
+                                                        <?php } ?>
+                                                    </td>
+                                                </tr>
+                                            <?php } ?>
+                                            <tr>
+                                                <td colspan="6" class="text-end"><strong>Total</strong></td>
+                                                <td><strong><?php echo number_format($total, 2); ?></strong></td>
+                                                <td></td>
+                                            </tr>
                                         </tbody>
                                     </table>
-                                </div> <!-- /.card-body -->
-                                <div class="card-footer clearfix">
-                                <?php /*
-                                    <ul class="pagination pagination-sm m-0 float-end">
-                                        <li class="page-item"> <a class="page-link" href="#">&laquo;</a> </li>
-                                        <li class="page-item"> <a class="page-link" href="#">1</a> </li>
-                                        <li class="page-item"> <a class="page-link" href="#">2</a> </li>
-                                        <li class="page-item"> <a class="page-link" href="#">3</a> </li>
-                                        <li class="page-item"> <a class="page-link" href="#">&raquo;</a> </li>
-                                    </ul> */?>
                                 </div>
-                            </div> <!-- /.card -->
-                       
-                        </div> <!-- /.col -->
-                       
-                    </div> <!--end::Row-->
-                </div> <!--end::Container-->
-            </div> <!--end::App Content-->
-        </main> <!--end::App Main-->   
-        <?php
-        include_once('footer.php');
-        ?> 
-    </div> <!--end::App Wrapper--> <!--begin::Script--> <!--begin::Third Party Plugin(OverlayScrollbars)-->
-    <script src="https://cdn.jsdelivr.net/npm/overlayscrollbars@2.3.0/browser/overlayscrollbars.browser.es6.min.js" integrity="sha256-H2VM7BKda+v2Z4+DRy69uknwxjyDRhszjXFhsL4gD3w=" crossorigin="anonymous"></script> <!--end::Third Party Plugin(OverlayScrollbars)--><!--begin::Required Plugin(popperjs for Bootstrap 5)-->
-    <script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.11.8/dist/umd/popper.min.js" integrity="sha256-whL0tQWoY1Ku1iskqPFvmZ+CHsvmRWx/PIoEvIeWh4I=" crossorigin="anonymous"></script> <!--end::Required Plugin(popperjs for Bootstrap 5)--><!--begin::Required Plugin(Bootstrap 5)-->
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.min.js" integrity="sha256-YMa+wAM6QkVyz999odX7lPRxkoYAan8suedu4k2Zur8=" crossorigin="anonymous"></script> <!--end::Required Plugin(Bootstrap 5)--><!--begin::Required Plugin(AdminLTE)-->
-    <script src="../../../dist/js/adminlte.js"></script> <!--end::Required Plugin(AdminLTE)--><!--begin::OverlayScrollbars Configure-->
-    <script>
-        const SELECTOR_SIDEBAR_WRAPPER = ".sidebar-wrapper";
-        const Default = {
-            scrollbarTheme: "os-theme-light",
-            scrollbarAutoHide: "leave",
-            scrollbarClickScroll: true,
-        };
-        document.addEventListener("DOMContentLoaded", function() {
-            const sidebarWrapper = document.querySelector(SELECTOR_SIDEBAR_WRAPPER);
-            if (
-                sidebarWrapper &&
-                typeof OverlayScrollbarsGlobal?.OverlayScrollbars !== "undefined"
-            ) {
-                OverlayScrollbarsGlobal.OverlayScrollbars(sidebarWrapper, {
-                    scrollbars: {
-                        theme: Default.scrollbarTheme,
-                        autoHide: Default.scrollbarAutoHide,
-                        clickScroll: Default.scrollbarClickScroll,
-                    },
-                });
-            }
-        });
-    </script> <!--end::OverlayScrollbars Configure--> <!--end::Script-->
-</body><!--end::Body-->
+                                <div class="card-footer clearfix"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
 
+        <?php include_once 'footer.php'; ?>
+    </div>
+    <?php renderFooterScripts(); ?>
+</body>
 </html>
-<?php
-} else {
-    header("Location: ../login.php");
-};
-?>

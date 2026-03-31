@@ -1,58 +1,47 @@
 <?php
-$memberId = $_POST['id'];
-$target_dir = "uploads/";
-$target_file = $target_dir . basename($_FILES["fileToUpload"]["name"]);
-$uploadOk = 1;
-$imageFileType = strtolower(pathinfo($target_file,PATHINFO_EXTENSION));
+session_start();
 
-// Check if image file is a actual image or fake image
-if(isset($_POST["submit"])) {
-  $check = getimagesize($_FILES["fileToUpload"]["tmp_name"]);
-  if($check !== false) {
-    echo "File is an image - " . $check["mime"] . ".";
-    $uploadOk = 1;
-  } else {
-    echo "File is not an image.";
-    $uploadOk = 0;
-  }
+require_once __DIR__ . '/bootstrap.php';
+
+Auth::requireExactUserLevel(1.0);
+
+$memberId = isset($_POST['id']) ? (int) $_POST['id'] : 0;
+$upload = $_FILES['fileToUpload'] ?? null;
+
+if ($memberId <= 0 || $upload === null || !isset($upload['tmp_name']) || !is_uploaded_file($upload['tmp_name'])) {
+    header('Location: membertable.php');
+    exit;
 }
 
-// Check if file already exists
-if (file_exists($target_file)) {
-  echo "Sorry, file already exists.";
-  $uploadOk = 0;
+$allowedExtensions = ['jpg', 'jpeg', 'png', 'gif'];
+$maxSize = 500000;
+$originalName = (string) ($upload['name'] ?? '');
+$extension = strtolower(pathinfo($originalName, PATHINFO_EXTENSION));
+$imageInfo = @getimagesize($upload['tmp_name']);
+
+if ($imageInfo === false || !in_array($extension, $allowedExtensions, true) || (int) ($upload['size'] ?? 0) > $maxSize) {
+    header('Location: memberdetail.php?memberId=' . $memberId);
+    exit;
 }
 
-// Check file size
-if ($_FILES["fileToUpload"]["size"] > 500000) {
-  echo "Sorry, your file is too large.";
-  $uploadOk = 0;
+$safeBaseName = preg_replace('/[^A-Za-z0-9_-]/', '-', pathinfo($originalName, PATHINFO_FILENAME));
+$safeBaseName = trim((string) $safeBaseName, '-');
+$safeBaseName = $safeBaseName !== '' ? $safeBaseName : 'member-image';
+$fileName = $memberId . '-' . $safeBaseName . '-' . uniqid('', false) . '.' . $extension;
+$targetDirectory = __DIR__ . '/uploads/';
+$targetPath = $targetDirectory . $fileName;
+
+if (!is_dir($targetDirectory)) {
+    mkdir($targetDirectory, 0775, true);
 }
 
-// Allow certain file formats
-if($imageFileType != "jpg" && $imageFileType != "png" && $imageFileType != "jpeg"
-&& $imageFileType != "gif" ) {
-  echo "Sorry, only JPG, JPEG, PNG & GIF files are allowed.";
-  $uploadOk = 0;
+if (!move_uploaded_file($upload['tmp_name'], $targetPath)) {
+    header('Location: memberdetail.php?memberId=' . $memberId);
+    exit;
 }
 
-// Check if $uploadOk is set to 0 by an error
-if ($uploadOk == 0) {
-  echo "Sorry, your file was not uploaded.";
-// if everything is ok, try to upload file
-} else {
-  if (move_uploaded_file($_FILES["fileToUpload"]["tmp_name"], $target_file)) {
-    $uploadedfile = htmlspecialchars( basename( $_FILES["fileToUpload"]["name"]));
-    $sql = "UPDATE membertbl SET upload ='".$uploadedfile."' WHERE  memberId =".$memberId;
-                        include_once('../conn.php');   
-                        if ($conn->query($sql) === TRUE) {
-                            header( "Refresh:3; url=memberdetail.php?memberId=".$memberId, true, 303);
-                                 
-                        }
-    echo "The file ". htmlspecialchars( basename( $_FILES["fileToUpload"]["name"])). " has been uploaded.";
+$memberRepository = new MemberRepository($conn);
+$memberRepository->updateMemberUpload($memberId, $fileName);
 
-  } else {
-    echo "Sorry, there was an error uploading your file.";
-  }
-}
-?>
+header('Location: memberdetail.php?memberId=' . $memberId);
+exit;

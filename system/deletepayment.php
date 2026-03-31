@@ -1,23 +1,17 @@
 <?php
 session_start();
 
-if (isset($_GET['paymentId'])){
-   $paymentId = $_GET['paymentId'];  
-   if($_GET['action']=="deletepayment"){
-    include_once('../conn.php');     
-    $sql = "DELETE FROM paymenttbl WHERE paymentId ='".$paymentId."'";
-    $result = $conn->query($sql);                  
-  
-    if ($conn->query($sql) === TRUE) {
-        echo "<script>alert('payment Data Updated Successfully');</script>";        
-        header("Location: ../system/paymentlist.php");                   
-    } else {
-        echo "<script>alert('Error Updating payment Data');</script>";
-        header("Location: ../system/paymentlist.php");                         
-    };  
-    }
-   
-};
+require_once __DIR__ . '/bootstrap.php';
 
-   
-?>
+Auth::requireExactUserLevel(1.0);
+
+$paymentId = isset($_GET['paymentId']) ? (int) $_GET['paymentId'] : 0;
+$action = isset($_GET['action']) ? (string) $_GET['action'] : '';
+
+if ($paymentId > 0 && $action === 'deletepayment') {
+    $paymentRepository = new PaymentRepository($conn);
+    $paymentRepository->deletePayment($paymentId);
+}
+
+header('Location: ../system/paymentlist.php');
+exit;

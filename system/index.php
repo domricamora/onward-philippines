@@ -1,111 +1,35 @@
 <?php
 session_start();
-if(isset( $_SESSION['username'])){
-   
-include('../conn.php');
-function gettotaldue(){
-    $host = gethostbyaddr($_SERVER['REMOTE_ADDR']);
-    if( $host=="Spectre"){
-      $servername = "localhost";
-      $username = "root";
-      $password = "";
-      $dbname = "gofdb";  
-      }else{
-      $servername = "localhost";
-      $username = "jeakadpz_admin";
-      $password = 'V!d--$-l$yxU';
-      $dbname = "jeakadpz_gohDb";
-      };
-    
-    // Create connection
-    $conn = new mysqli($servername, $username, $password, $dbname);
-    // Check connection
-    if ($conn->connect_error) {
-      die("Connection failed: " . $conn->connect_error);
-    }
-    $dueDate = date('m/d/Y');
-    $sql = "SELECT count(*) FROM paymenttbl WHERE status ='unpaid' AND dueDate ='".$dueDate."'";
-    $result = $conn->query($sql); 
-  
-while($row = mysqli_fetch_array($result)) { 
-    echo $row['count(*)']; 
-  
-    } 
-    };
 
-    function gettotalregistrations(){
-        $host = gethostbyaddr($_SERVER['REMOTE_ADDR']);
-        if( gethostname()=="Spectre"){
-          $servername = "localhost";
-          $username = "root";
-          $password = "";
-          $dbname = "gofdb";  
-          }else{
-          $servername = "localhost";
-          $username = "jeakadpz_admin";
-          $password = 'V!d--$-l$yxU';
-          $dbname = "jeakadpz_gohDb";
-          };
-        
-        // Create connection
-        $conn = new mysqli($servername, $username, $password, $dbname);
-        // Check connection
-        if ($conn->connect_error) {
-          die("Connection failed: " . $conn->connect_error);
-        }
-        
-        $sql = "SELECT count(*) FROM membertbl";
-        $result = $conn->query($sql); 
-      
-    while($row = mysqli_fetch_array($result)) { 
-        echo $row['count(*)']; 
-      
-        } 
-        };
-    
-$username = $_SESSION['username'];
-$sql = "SELECT * FROM employeetbl WHERE username ='".$username."'";
-$result = $conn->query($sql);
+require_once __DIR__ . '/bootstrap.php';
+require_once __DIR__ . '/footerfunctions.php';
 
-if ($result->num_rows > 0) {
-  while($row = $result->fetch_assoc()) {
-    $employeeId = $row["employeeId"];
-    $fullName = $row["fullName"];
-    $userLevel = $row["userLevel"]; 
-    $dateRegistered = $row["dateRegistered"];
-    $position = $row["position"];
-    $currentId = $row["currentId"];
-    $_SESSION['employeeId'] = $employeeId;  
-    $_SESSION['fullName'] = $fullName;  
-    $_SESSION['userLevel'] = $userLevel; 
-    $_SESSION['dateRegistered'] = $dateRegistered; 
-    $_SESSION['position'] = $position;  
-    $_SESSION['currentId'] = $currentId;  
-  }
-} else {
-  header("Location: ../login.php");
+$currentUser = Auth::requireLogin(3.0);
+$dashboardRepository = new DashboardRepository($conn);
+$today = date('m/d/Y');
+$totalDueToday = $dashboardRepository->dueTodayCount($today);
+$totalRegistrations = $dashboardRepository->registrationCount();
+$availableYears = $dashboardRepository->listAvailableYears();
+$selectedYear = isset($_GET['year']) ? (int) $_GET['year'] : (int) date('Y');
+
+if (!in_array($selectedYear, $availableYears, true)) {
+    $selectedYear = (int) ($availableYears[0] ?? date('Y'));
 }
-$conn->close();
-if($userLevel>3){
-  header("Location: ../login.php");
-};
 
+$chartOverview = $dashboardRepository->monthlyOverview($selectedYear, $today);
+$collectiblesQuota = $dashboardRepository->currentMonthCollectiblesQuota($today);
 ?>
 <!DOCTYPE html>
-<html lang="en"> <!--begin::Head-->
-<?php
-include_once('head.php');
-?>
-<body class="layout-fixed sidebar-expand-lg bg-body-tertiary"> <!--begin::App Wrapper-->
-    <div class="app-wrapper"> 
-        
-        <?php include_once('header.php'); ?>        
-        <?php include_once('sidebar.php'); ?>
-        
-        <!--begin::App Main-->
-        <main class="app-main"> <!--begin::App Content Header-->
-            <div class="app-content-header"> <!--begin::Container-->
-                <div class="container-fluid"> <!--begin::Row-->
+<html lang="en">
+<?php include_once 'head.php'; ?>
+<body class="layout-fixed sidebar-expand-lg bg-body-tertiary">
+    <div class="app-wrapper">
+        <?php include_once 'header.php'; ?>
+        <?php include_once 'sidebar.php'; ?>
+
+        <main class="app-main">
+            <div class="app-content-header">
+                <div class="container-fluid">
                     <div class="row">
                         <div class="col-sm-6">
                             <h3 class="mb-0">Dashboard</h3>
@@ -113,505 +37,343 @@ include_once('head.php');
                         <div class="col-sm-6">
                             <ol class="breadcrumb float-sm-end">
                                 <li class="breadcrumb-item"><a href="#">Home</a></li>
-                                <li class="breadcrumb-item active" aria-current="page">
-                                    Dashboard
-                                </li>
+                                <li class="breadcrumb-item active" aria-current="page">Dashboard</li>
                             </ol>
                         </div>
-                    </div> <!--end::Row-->
-                </div> <!--end::Container-->
-            </div> <!--end::App Content Header--> <!--begin::App Content-->
-            <div class="app-content"> <!--begin::Container-->
-                <div class="container-fluid"> <!--begin::Row-->
-                    <div class="row"> <!--begin::Col-->
-                        <div class="col-lg-3 col-6"> <!--begin::Small Box Widget 1-->
-                            <div class="small-box text-bg-primary">
+                    </div>
+                </div>
+            </div>
+
+            <div class="app-content">
+                <div class="container-fluid">
+                    <div class="row g-4">
+                        <div class="col-lg-3 col-6">
+                            <div class="small-box dashboard-tile dashboard-tile-due">
                                 <div class="inner">
-                                    <h3><?php gettotaldue(); ?></h3>
+                                    <h3><?php echo $totalDueToday; ?></h3>
                                     <p>Payments Due Today</p>
-                                </div> <svg class="small-box-icon" fill="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                                </div>
+                                <svg class="small-box-icon" fill="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
                                     <path d="M2.25 2.25a.75.75 0 000 1.5h1.386c.17 0 .318.114.362.278l2.558 9.592a3.752 3.752 0 00-2.806 3.63c0 .414.336.75.75.75h15.75a.75.75 0 000-1.5H5.378A2.25 2.25 0 017.5 15h11.218a.75.75 0 00.674-.421 60.358 60.358 0 002.96-7.228.75.75 0 00-.525-.965A60.864 60.864 0 005.68 4.509l-.232-.867A1.875 1.875 0 003.636 2.25H2.25zM3.75 20.25a1.5 1.5 0 113 0 1.5 1.5 0 01-3 0zM16.5 20.25a1.5 1.5 0 113 0 1.5 1.5 0 01-3 0z"></path>
-                                </svg> <a href="paymentdue.php" class="small-box-footer link-light link-underline-opacity-0 link-underline-opacity-50-hover">
-                                    More info <i class="bi bi-link-45deg"></i> </a>
-                            </div> <!--end::Small Box Widget 1-->
-                        </div> <!--end::Col-->
-                     
-                       
-                        <div class="col-lg-3 col-6"> <!--begin::Small Box Widget 2-->
-                            <div class="small-box text-bg-success">
+                                </svg>
+                                <a href="paymentdue.php" class="small-box-footer link-light link-underline-opacity-0 link-underline-opacity-50-hover">
+                                    More info <i class="bi bi-link-45deg"></i>
+                                </a>
+                            </div>
+                        </div>
+
+                        <div class="col-lg-3 col-6">
+                            <div class="small-box dashboard-tile dashboard-tile-pastdue">
                                 <div class="inner">
                                     <h3>Past Due</h3>
-                                    <p>Stagnant Accounts</p>
-                                </div> <svg class="small-box-icon" fill="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                                    <path d="M18.375 2.25c-1.035 0-1.875.84-1.875 1.875v15.75c0 1.035.84 1.875 1.875 1.875h.75c1.035 0 1.875-.84 1.875-1.875V4.125c0-1.036-.84-1.875-1.875-1.875h-.75zM9.75 8.625c0-1.036.84-1.875 1.875-1.875h.75c1.036 0 1.875.84 1.875 1.875v11.25c0 1.035-.84 1.875-1.875 1.875h-.75a1.875 1.875 0 01-1.875-1.875V8.625zM3 13.125c0-1.036.84-1.875 1.875-1.875h.75c1.036 0 1.875.84 1.875 1.875v6.75c0 1.035-.84 1.875-1.875 1.875h-.75A1.875 1.875 0 013 19.875v-6.75z"></path>
-                                </svg> <a href="stagnantaccounts.php" class="small-box-footer link-light link-underline-opacity-0 link-underline-opacity-50-hover">
-                                    More info <i class="bi bi-link-45deg"></i> </a>
-                            </div> <!--end::Small Box Widget 2-->
-                        </div> <!--end::Col-->
-                        
-                          <div class="col-lg-3 col-6"> <!--begin::Small Box Widget 4-->
-                            <div class="small-box text-bg-danger">
+                                    <p>Lapse Payment (One Month Onwards)</p>
+                                </div>
+                                <svg class="small-box-icon" fill="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                                    <path d="M18.375 2.25c-1.035 0-1.875.84-1.875 1.875v15.75c0 1.035.84 1.875 1.875 1.875h.75c1.035 0 1.875-.84 1.875-1.875V4.125c0-1.036-.84-1.875-1.875-1.875h-.75zM9.75 8.625c0-1.036.84-1.875 1.875-1.875h.75c1.036 0 1.875.84 1.875 1.875v11.25c0 1.035-.84 1.875-1.875 1.875h-.75a1.875 1.875 0 01-1.875-1.875V8.625zM3 13.125c0-1.036.84-1.875 1.875-1.875h.75c1.036 0 1.875.84 1.875 1.875v6.75c0 1.035-.84-1.875-1.875 1.875h-.75A1.875 1.875 0 013 19.875v-6.75z"></path>
+                                </svg>
+                                <a href="pastduecollectibles.php" class="small-box-footer link-light link-underline-opacity-0 link-underline-opacity-50-hover">
+                                    More info <i class="bi bi-link-45deg"></i>
+                                </a>
+                            </div>
+                        </div>
+
+                        <div class="col-lg-3 col-6">
+                            <div class="small-box dashboard-tile dashboard-tile-dormant">
                                 <div class="inner">
-                                    <h3>3 Months</h3>
-                                    <p>Dormant Accounts</p>
-                                </div> <svg class="small-box-icon" fill="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                                    <h3>Dormant Accounts</h3>
+                                    <p>3 Months / Forfeited</p>
+                                </div>
+                                <svg class="small-box-icon" fill="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
                                     <path clip-rule="evenodd" fill-rule="evenodd" d="M2.25 13.5a8.25 8.25 0 018.25-8.25.75.75 0 01.75.75v6.75H18a.75.75 0 01.75.75 8.25 8.25 0 01-16.5 0z"></path>
                                     <path clip-rule="evenodd" fill-rule="evenodd" d="M12.75 3a.75.75 0 01.75-.75 8.25 8.25 0 018.25 8.25.75.75 0 01-.75.75h-7.5a.75.75 0 01-.75-.75V3z"></path>
-                                </svg> <a href="dormantaccounts.php" class="small-box-footer link-light link-underline-opacity-0 link-underline-opacity-50-hover">
-                                    More info <i class="bi bi-link-45deg"></i> </a>
-                            </div> <!--end::Small Box Widget 4-->
-                        </div> <!--end::Col-->
+                                </svg>
+                                <a href="dormantaccounts.php" class="small-box-footer link-light link-underline-opacity-0 link-underline-opacity-50-hover">
+                                    More info <i class="bi bi-link-45deg"></i>
+                                </a>
+                            </div>
+                        </div>
 
-                        <div class="col-lg-3 col-6"> <!--begin::Small Box Widget 3-->
-                            <div class="small-box text-bg-warning">
+                        <div class="col-lg-3 col-6">
+                            <div class="small-box dashboard-tile dashboard-tile-registrations">
                                 <div class="inner">
-                                    <h3><?php gettotalregistrations(); ?></h3>
+                                    <h3><?php echo $totalRegistrations; ?></h3>
                                     <p>User Registrations</p>
-                                </div> <svg class="small-box-icon" fill="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                                </div>
+                                <svg class="small-box-icon" fill="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
                                     <path d="M6.25 6.375a4.125 4.125 0 118.25 0 4.125 4.125 0 01-8.25 0zM3.25 19.125a7.125 7.125 0 0114.25 0v.003l-.001.119a.75.75 0 01-.363.63 13.067 13.067 0 01-6.761 1.873c-2.472 0-4.786-.684-6.76-1.873a.75.75 0 01-.364-.63l-.001-.122zM19.75 7.5a.75.75 0 00-1.5 0v2.25H16a.75.75 0 000 1.5h2.25v2.25a.75.75 0 001.5 0v-2.25H22a.75.75 0 000-1.5h-2.25V7.5z"></path>
-                                </svg> <a href="membertable.php" class="small-box-footer link-dark link-underline-opacity-0 link-underline-opacity-50-hover">
-                                    More info <i class="bi bi-link-45deg"></i> </a>
-                            </div> <!--end::Small Box Widget 3-->
-                        </div> <!--end::Col-->
-                      
-                        <div class="col-lg-3 col-6"> <!--begin::Small Box Widget 4-->
-                            <div class="small-box text-bg-primary">
+                                </svg>
+                                <a href="membertable.php" class="small-box-footer link-light link-underline-opacity-0 link-underline-opacity-50-hover">
+                                    More info <i class="bi bi-link-45deg"></i>
+                                </a>
+                            </div>
+                        </div>
+
+                        <?php if ((float) $currentUser['userLevel'] === 1.0) { ?>
+                        <div class="col-lg-3 col-6">
+                            <div class="small-box dashboard-tile dashboard-tile-collectibles">
                                 <div class="inner">
                                     <h3>Coordinator</h3>
-                                    <p>Member Accounts Info</p>
-                                </div> <svg class="small-box-icon" fill="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                                    <p>Collectibles</p>
+                                </div>
+                                <svg class="small-box-icon" fill="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
                                     <path clip-rule="evenodd" fill-rule="evenodd" d="M2.25 13.5a8.25 8.25 0 018.25-8.25.75.75 0 01.75.75v6.75H18a.75.75 0 01.75.75 8.25 8.25 0 01-16.5 0z"></path>
                                     <path clip-rule="evenodd" fill-rule="evenodd" d="M12.75 3a.75.75 0 01.75-.75 8.25 8.25 0 018.25 8.25.75.75 0 01-.75.75h-7.5a.75.75 0 01-.75-.75V3z"></path>
-                                </svg> <a href="coordinatoraccounts.php" class="small-box-footer link-light link-underline-opacity-0 link-underline-opacity-50-hover">
-                                    More info <i class="bi bi-link-45deg"></i> </a>
-                            </div> <!--end::Small Box Widget 4-->
-                        </div> <!--end::Col-->
+                                </svg>
+                                <a href="coordinatoraccounts.php" class="small-box-footer link-light link-underline-opacity-0 link-underline-opacity-50-hover">
+                                    More info <i class="bi bi-link-45deg"></i>
+                                </a>
+                            </div>
+                        </div>
+                        <?php } ?>
 
-                         <div class="col-lg-3 col-6"> <!--begin::Small Box Widget 2-->
-                            <div class="small-box text-bg-warning">
+                        <div class="col-lg-3 col-6">
+                            <div class="small-box dashboard-tile dashboard-tile-matured">
                                 <div class="inner">
                                     <h3>Matured</h3>
                                     <p>Member Accounts</p>
-                                </div> <svg class="small-box-icon" fill="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                                    <path d="M18.375 2.25c-1.035 0-1.875.84-1.875 1.875v15.75c0 1.035.84 1.875 1.875 1.875h.75c1.035 0 1.875-.84 1.875-1.875V4.125c0-1.036-.84-1.875-1.875-1.875h-.75zM9.75 8.625c0-1.036.84-1.875 1.875-1.875h.75c1.036 0 1.875.84 1.875 1.875v11.25c0 1.035-.84 1.875-1.875 1.875h-.75a1.875 1.875 0 01-1.875-1.875V8.625zM3 13.125c0-1.036.84-1.875 1.875-1.875h.75c1.036 0 1.875.84 1.875 1.875v6.75c0 1.035-.84 1.875-1.875 1.875h-.75A1.875 1.875 0 013 19.875v-6.75z"></path>
-                                </svg> <a href="maturedaccounts.php" class="small-box-footer link-light link-underline-opacity-0 link-underline-opacity-50-hover">
-                                    More info <i class="bi bi-link-45deg"></i> </a>
-                            </div> <!--end::Small Box Widget 2-->
-                        </div> <!--end::Col-->
-
-                          <div class="col-lg-3 col-6"> <!--begin::Small Box Widget 1-->
-                            <div class="small-box text-bg-primary">
-                                <div class="inner">
-                                    <h3>Transactions </h3>
-                                    <p>Sales & Commissions</p>
-                                </div> <svg class="small-box-icon" fill="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                                    <path d="M2.25 2.25a.75.75 0 000 1.5h1.386c.17 0 .318.114.362.278l2.558 9.592a3.752 3.752 0 00-2.806 3.63c0 .414.336.75.75.75h15.75a.75.75 0 000-1.5H5.378A2.25 2.25 0 017.5 15h11.218a.75.75 0 00.674-.421 60.358 60.358 0 002.96-7.228.75.75 0 00-.525-.965A60.864 60.864 0 005.68 4.509l-.232-.867A1.875 1.875 0 003.636 2.25H2.25zM3.75 20.25a1.5 1.5 0 113 0 1.5 1.5 0 01-3 0zM16.5 20.25a1.5 1.5 0 113 0 1.5 1.5 0 01-3 0z"></path>
-                                </svg> <a href="commissionreport.php" class="small-box-footer link-light link-underline-opacity-0 link-underline-opacity-50-hover">
-                                    More info <i class="bi bi-link-45deg"></i> </a>
-                            </div> <!--end::Small Box Widget 1-->
-                        </div> <!--end::Col-->
-
-                     <?php
-                       if($_SESSION['userLevel']==1){
-                        
-                        ?><div class="col-lg-3 col-6"> <!--begin::Small Box Widget 1-->
-                            <div class="small-box text-bg-danger">
-                                <div class="inner">
-                                    <h3>Employee</h3>
-                                    <p>System Log</p>
-                                </div> <svg class="small-box-icon" fill="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                                    <path d="M2.25 2.25a.75.75 0 000 1.5h1.386c.17 0 .318.114.362.278l2.558 9.592a3.752 3.752 0 00-2.806 3.63c0 .414.336.75.75.75h15.75a.75.75 0 000-1.5H5.378A2.25 2.25 0 017.5 15h11.218a.75.75 0 00.674-.421 60.358 60.358 0 002.96-7.228.75.75 0 00-.525-.965A60.864 60.864 0 005.68 4.509l-.232-.867A1.875 1.875 0 003.636 2.25H2.25zM3.75 20.25a1.5 1.5 0 113 0 1.5 1.5 0 01-3 0zM16.5 20.25a1.5 1.5 0 113 0 1.5 1.5 0 01-3 0z"></path>
-                                </svg> <a href="systemlog.php" class="small-box-footer link-light link-underline-opacity-0 link-underline-opacity-50-hover">
-                                    More info <i class="bi bi-link-45deg"></i> </a>
-                            </div> <!--end::Small Box Widget 1-->
-                        </div> <!--end::Col-->
-                        <?php } ?>
-                    </div> <!--end::Row--> <!--begin::Row-->
-                    <div class="row"> <!-- Start col -->
-                    <?php
-                        /*
-                        <div class="col-lg-7 connectedSortable">
-                            <div class="card mb-4">
-                                <div class="card-header">
-                                    <h3 class="card-title">Sales Value</h3>
                                 </div>
-                                <div class="card-body">
-                                    <div id="revenue-chart"></div>
+                                <svg class="small-box-icon" fill="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                                    <path d="M18.375 2.25c-1.035 0-1.875.84-1.875 1.875v15.75c0 1.035.84 1.875 1.875 1.875h.75c1.035 0 1.875-.84 1.875-1.875V4.125c0-1.036-.84-1.875-1.875-1.875h-.75zM9.75 8.625c0-1.036.84-1.875 1.875-1.875h.75c1.036 0 1.875.84 1.875 1.875v11.25c0 1.035-.84 1.875-1.875 1.875h-.75a1.875 1.875 0 01-1.875-1.875V8.625zM3 13.125c0-1.036.84-1.875 1.875-1.875h.75c1.036 0 1.875.84 1.875 1.875v6.75c0 1.035-.84-1.875-1.875 1.875h-.75A1.875 1.875 0 013 19.875v-6.75z"></path>
+                                </svg>
+                                <a href="maturedaccounts.php" class="small-box-footer link-light link-underline-opacity-0 link-underline-opacity-50-hover">
+                                    More info <i class="bi bi-link-45deg"></i>
+                                </a>
+                            </div>
+                        </div>
+
+                        <div class="col-lg-3 col-6">
+                            <div class="small-box dashboard-tile dashboard-tile-used">
+                                <div class="inner">
+                                    <h3>Used Membership</h3>
+                                    <p>Members with Used Status</p>
                                 </div>
-                            </div> <!-- /.card --> <!-- DIRECT CHAT -->
-                            <div class="card direct-chat direct-chat-primary mb-4">
-                                <div class="card-header">
-                                    <h3 class="card-title">Direct Chat</h3>
-                                    <div class="card-tools"> <span title="3 New Messages" class="badge text-bg-primary">
-                                            3
-                                        </span> <button type="button" class="btn btn-tool" data-lte-toggle="card-collapse"> <i data-lte-icon="expand" class="bi bi-plus-lg"></i> <i data-lte-icon="collapse" class="bi bi-dash-lg"></i> </button> <button type="button" class="btn btn-tool" title="Contacts" data-lte-toggle="chat-pane"> <i class="bi bi-chat-text-fill"></i> </button> <button type="button" class="btn btn-tool" data-lte-toggle="card-remove"> <i class="bi bi-x-lg"></i> </button> </div>
-                                </div> <!-- /.card-header -->
-                                <div class="card-body"> <!-- Conversations are loaded here -->
-                                    <div class="direct-chat-messages"> <!-- Message. Default to the start -->
-                                        <div class="direct-chat-msg">
-                                            <div class="direct-chat-infos clearfix"> <span class="direct-chat-name float-start">
-                                                 <?php echo $fullName; ?>
-                                                </span> <span class="direct-chat-timestamp float-end">
-                                                    23 Jan 2:00 pm
-                                                </span> </div> <!-- /.direct-chat-infos --> <img class="direct-chat-img" src="dist/assets/img/user1-128x128.jpg" alt="message user image"> <!-- /.direct-chat-img -->
-                                            <div class="direct-chat-text">
-                                                Is this template really for free? That's unbelievable!
-                                            </div> <!-- /.direct-chat-text -->
-                                        </div> <!-- /.direct-chat-msg --> <!-- Message to the end -->
-                                        <div class="direct-chat-msg end">
-                                            <div class="direct-chat-infos clearfix"> <span class="direct-chat-name float-end">
-                                                    Sarah Bullock
-                                                </span> <span class="direct-chat-timestamp float-start">
-                                                    23 Jan 2:05 pm
-                                                </span> </div> <!-- /.direct-chat-infos --> <img class="direct-chat-img" src="dist/assets/img/user3-128x128.jpg" alt="message user image"> <!-- /.direct-chat-img -->
-                                            <div class="direct-chat-text">
-                                                You better believe it!
-                                            </div> <!-- /.direct-chat-text -->
-                                        </div> <!-- /.direct-chat-msg --> <!-- Message. Default to the start -->
-                                        <div class="direct-chat-msg">
-                                            <div class="direct-chat-infos clearfix"> <span class="direct-chat-name float-start">
-                                            <?php echo $fullName; ?>
-                                                </span> <span class="direct-chat-timestamp float-end">
-                                                    23 Jan 5:37 pm
-                                                </span> </div> <!-- /.direct-chat-infos --> <img class="direct-chat-img" src="dist/assets/img/user1-128x128.jpg" alt="message user image"> <!-- /.direct-chat-img -->
-                                            <div class="direct-chat-text">
-                                                Working with AdminLTE on a great new app! Wanna join?
-                                            </div> <!-- /.direct-chat-text -->
-                                        </div> <!-- /.direct-chat-msg --> <!-- Message to the end -->
-                                        <div class="direct-chat-msg end">
-                                            <div class="direct-chat-infos clearfix"> <span class="direct-chat-name float-end">
-                                                    Sarah Bullock
-                                                </span> <span class="direct-chat-timestamp float-start">
-                                                    23 Jan 6:10 pm
-                                                </span> </div> <!-- /.direct-chat-infos --> <img class="direct-chat-img" src="dist/assets/img/user3-128x128.jpg" alt="message user image"> <!-- /.direct-chat-img -->
-                                            <div class="direct-chat-text">I would love to.</div> <!-- /.direct-chat-text -->
-                                        </div> <!-- /.direct-chat-msg -->
-                                    </div> <!-- /.direct-chat-messages--> <!-- Contacts are loaded here -->
-                                    <div class="direct-chat-contacts">
-                                        <ul class="contacts-list">
-                                            <li> <a href="#"> <img class="contacts-list-img" src="dist/assets/img/user1-128x128.jpg" alt="User Avatar">
-                                                    <div class="contacts-list-info"> <span class="contacts-list-name">
-                                                            Count Dracula
-                                                            <small class="contacts-list-date float-end">
-                                                                2/28/2023
-                                                            </small> </span> <span class="contacts-list-msg">
-                                                            How have you been? I was...
-                                                        </span> </div> <!-- /.contacts-list-info -->
-                                                </a> </li> <!-- End Contact Item -->
-                                            <li> <a href="#"> <img class="contacts-list-img" src="dist/assets/img/user7-128x128.jpg" alt="User Avatar">
-                                                    <div class="contacts-list-info"> <span class="contacts-list-name">
-                                                            Sarah Doe
-                                                            <small class="contacts-list-date float-end">
-                                                                2/23/2023
-                                                            </small> </span> <span class="contacts-list-msg">
-                                                            I will be waiting for...
-                                                        </span> </div> <!-- /.contacts-list-info -->
-                                                </a> </li> <!-- End Contact Item -->
-                                            <li> <a href="#"> <img class="contacts-list-img" src="dist/assets/img/user3-128x128.jpg" alt="User Avatar">
-                                                    <div class="contacts-list-info"> <span class="contacts-list-name">
-                                                            Nadia Jolie
-                                                            <small class="contacts-list-date float-end">
-                                                                2/20/2023
-                                                            </small> </span> <span class="contacts-list-msg">
-                                                            I'll call you back at...
-                                                        </span> </div> <!-- /.contacts-list-info -->
-                                                </a> </li> <!-- End Contact Item -->
-                                            <li> <a href="#"> <img class="contacts-list-img" src="dist/assets/img/user5-128x128.jpg" alt="User Avatar">
-                                                    <div class="contacts-list-info"> <span class="contacts-list-name">
-                                                            Nora S. Vans
-                                                            <small class="contacts-list-date float-end">
-                                                                2/10/2023
-                                                            </small> </span> <span class="contacts-list-msg">
-                                                            Where is your new...
-                                                        </span> </div> <!-- /.contacts-list-info -->
-                                                </a> </li> <!-- End Contact Item -->
-                                            <li> <a href="#"> <img class="contacts-list-img" src="dist/assets/img/user6-128x128.jpg" alt="User Avatar">
-                                                    <div class="contacts-list-info"> <span class="contacts-list-name">
-                                                            John K.
-                                                            <small class="contacts-list-date float-end">
-                                                                1/27/2023
-                                                            </small> </span> <span class="contacts-list-msg">
-                                                            Can I take a look at...
-                                                        </span> </div> <!-- /.contacts-list-info -->
-                                                </a> </li> <!-- End Contact Item -->
-                                            <li> <a href="#"> <img class="contacts-list-img" src="dist/assets/img/user8-128x128.jpg" alt="User Avatar">
-                                                    <div class="contacts-list-info"> <span class="contacts-list-name">
-                                                            Kenneth M.
-                                                            <small class="contacts-list-date float-end">
-                                                                1/4/2023
-                                                            </small> </span> <span class="contacts-list-msg">
-                                                            Never mind I found...
-                                                        </span> </div> <!-- /.contacts-list-info -->
-                                                </a> </li> <!-- End Contact Item -->
-                                        </ul> <!-- /.contacts-list -->
-                                    </div> <!-- /.direct-chat-pane -->
-                                </div> <!-- /.card-body -->
-                                <div class="card-footer">
-                                    <form action="#" method="post">
-                                        <div class="input-group"> <input type="text" name="message" placeholder="Type Message ..." class="form-control"> <span class="input-group-append"> <button type="button" class="btn btn-primary">
-                                                    Send
-                                                </button> </span> </div>
+                                <svg class="small-box-icon" fill="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                                    <path d="M2.25 2.25a.75.75 0 000 1.5h1.386c.17 0 .318.114.362.278l2.558 9.592a3.752 3.752 0 00-2.806 3.63c0 .414.336.75.75.75h15.75a.75.75 0 000-1.5H5.378A2.25 2.25 0 017.5 15h11.218a.75.75 0 00.674-.421 60.358 60.358 0 002.96-7.228.75.75 0 00-.525-.965A60.864 60.864 0 005.68 4.509l-.232-.867A1.875 1.875 0 003.636 2.25H2.25zM3.75 20.25a1.5 1.5 0 113 0 1.5 1.5 0 01-3 0zM16.5 20.25a1.5 1.5 0 113 0 1.5 1.5 0 01-3 0z"></path>
+                                </svg>
+                                <a href="membertableused.php" class="small-box-footer link-light link-underline-opacity-0 link-underline-opacity-50-hover">
+                                    More info <i class="bi bi-link-45deg"></i>
+                                </a>
+                            </div>
+                        </div>
+
+                        <div class="col-lg-3 col-6">
+                            <div class="small-box dashboard-tile dashboard-tile-active">
+                                <div class="inner">
+                                    <h3>Active Members</h3>
+                                    <p>Updated Payments / Unused Status</p>
+                                </div>
+                                <svg class="small-box-icon" fill="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                                    <path d="M2.25 2.25a.75.75 0 000 1.5h1.386c.17 0 .318.114.362.278l2.558 9.592a3.752 3.752 0 00-2.806 3.63c0 .414.336.75.75.75h15.75a.75.75 0 000-1.5H5.378A2.25 2.25 0 017.5 15h11.218a.75.75 0 00.674-.421 60.358 60.358 0 002.96-7.228.75.75 0 00-.525-.965A60.864 60.864 0 005.68 4.509l-.232-.867A1.875 1.875 0 003.636 2.25H2.25zM3.75 20.25a1.5 1.5 0 113 0 1.5 1.5 0 01-3 0zM16.5 20.25a1.5 1.5 0 113 0 1.5 1.5 0 01-3 0z"></path>
+                                </svg>
+                                <a href="membertableactive.php" class="small-box-footer link-light link-underline-opacity-0 link-underline-opacity-50-hover">
+                                    More info <i class="bi bi-link-45deg"></i>
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row g-4 mt-1">
+                        <div class="col-12 col-xl-8">
+                            <div class="card dashboard-chart-card h-100">
+                                <div class="card-header dashboard-chart-header">
+                                    <div>
+                                        <p class="dashboard-chart-kicker mb-1">Dashboard Analytics</p>
+                                        <h4 class="card-title mb-0">Registrations, Payments, and Late Payments</h4>
+                                    </div>
+                                    <form method="get" class="dashboard-year-form">
+                                        <label for="dashboardYear" class="form-label mb-1">Year</label>
+                                        <select id="dashboardYear" name="year" class="form-select" onchange="this.form.submit()">
+                                            <?php foreach ($availableYears as $yearOption) { ?>
+                                                <option value="<?php echo (int) $yearOption; ?>" <?php echo (int) $yearOption === $selectedYear ? 'selected' : ''; ?>>
+                                                    <?php echo (int) $yearOption; ?>
+                                                </option>
+                                            <?php } ?>
+                                        </select>
                                     </form>
-                                </div> <!-- /.card-footer-->
-                            </div> <!-- /.direct-chat -->
-                        </div> <!-- /.Start col --> <!-- Start col -->
-                        <div class="col-lg-5 connectedSortable">
-                            <div class="card text-white bg-primary bg-gradient border-primary mb-4">
-                                <div class="card-header border-0">
-                                    <h3 class="card-title">Sales Value</h3>
-                                    <div class="card-tools"> <button type="button" class="btn btn-primary btn-sm" data-lte-toggle="card-collapse"> <i data-lte-icon="expand" class="bi bi-plus-lg"></i> <i data-lte-icon="collapse" class="bi bi-dash-lg"></i> </button> </div>
                                 </div>
                                 <div class="card-body">
-                                    <div id="world-map" style="height: 220px"></div>
-                                </div>
-                                <div class="card-footer border-0"> <!--begin::Row-->
-                                    <div class="row">
-                                        <div class="col-4 text-center">
-                                            <div id="sparkline-1" class="text-dark"></div>
-                                            <div class="text-white">Visitors</div>
+                                    <div class="dashboard-chart-highlights">
+                                        <div class="dashboard-highlight dashboard-highlight-registrations">
+                                            <span class="dashboard-highlight-label">Registrations</span>
+                                            <strong><?php echo array_sum($chartOverview['registrations']); ?></strong>
                                         </div>
-                                        <div class="col-4 text-center">
-                                            <div id="sparkline-2" class="text-dark"></div>
-                                            <div class="text-white">Online</div>
+                                        <div class="dashboard-highlight dashboard-highlight-payments">
+                                            <span class="dashboard-highlight-label">Paid Payments</span>
+                                            <strong><?php echo array_sum($chartOverview['payments']); ?></strong>
                                         </div>
-                                        <div class="col-4 text-center">
-                                            <div id="sparkline-3" class="text-dark"></div>
-                                            <div class="text-white">Sales</div>
+                                        <div class="dashboard-highlight dashboard-highlight-late">
+                                            <span class="dashboard-highlight-label">Late Payments</span>
+                                            <strong><?php echo array_sum($chartOverview['latePayments']); ?></strong>
                                         </div>
-                                    </div> <!--end::Row-->
+                                    </div>
+                                    <div class="dashboard-chart-wrap">
+                                        <canvas id="dashboardOverviewChart" height="140"></canvas>
+                                    </div>
                                 </div>
                             </div>
-                        </div> <!-- /.Start col --> */ ?>
-                    </div> <!-- /.row (main row) -->
-                </div> <!--end::Container-->
-            </div> <!--end::App Content-->
-        </main> <!--end::App Main--> <!--begin::Footer-->
-        <?php
-        include_once('footer.php');
-        ?>
-       <!--end::Footer-->
-    </div> <!--end::App Wrapper--> <!--begin::Script--> <!--begin::Third Party Plugin(OverlayScrollbars)-->
-    <script src="https://cdn.jsdelivr.net/npm/overlayscrollbars@2.3.0/browser/overlayscrollbars.browser.es6.min.js" integrity="sha256-H2VM7BKda+v2Z4+DRy69uknwxjyDRhszjXFhsL4gD3w=" crossorigin="anonymous"></script> <!--end::Third Party Plugin(OverlayScrollbars)--><!--begin::Required Plugin(popperjs for Bootstrap 5)-->
-    <script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.11.8/dist/umd/popper.min.js" integrity="sha256-whL0tQWoY1Ku1iskqPFvmZ+CHsvmRWx/PIoEvIeWh4I=" crossorigin="anonymous"></script> <!--end::Required Plugin(popperjs for Bootstrap 5)--><!--begin::Required Plugin(Bootstrap 5)-->
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.min.js" integrity="sha256-YMa+wAM6QkVyz999odX7lPRxkoYAan8suedu4k2Zur8=" crossorigin="anonymous"></script> <!--end::Required Plugin(Bootstrap 5)--><!--begin::Required Plugin(AdminLTE)-->
-    <script src="dist/js/adminlte.js"></script> <!--end::Required Plugin(AdminLTE)--><!--begin::OverlayScrollbars Configure-->
+                        </div>
+
+                        <div class="col-12 col-xl-4">
+                            <div class="card dashboard-chart-card h-100">
+                                <div class="card-header dashboard-chart-header">
+                                    <div>
+                                        <p class="dashboard-chart-kicker mb-1">Collectibles Quota</p>
+                                        <h4 class="card-title mb-0">Current Month Collection Rate</h4>
+                                    </div>
+                                </div>
+                                <div class="card-body">
+                                    <div class="dashboard-status-grid">
+                                        <div class="dashboard-highlight dashboard-highlight-target">
+                                            <span class="dashboard-highlight-label">Target</span>
+                                            <strong><?php echo number_format((float) $collectiblesQuota['target'], 2); ?></strong>
+                                        </div>
+                                        <div class="dashboard-highlight dashboard-highlight-payments">
+                                            <span class="dashboard-highlight-label">Collected</span>
+                                            <strong><?php echo number_format((float) $collectiblesQuota['collected'], 2); ?></strong>
+                                        </div>
+                                        <div class="dashboard-highlight dashboard-highlight-late">
+                                            <span class="dashboard-highlight-label">Remaining</span>
+                                            <strong><?php echo number_format((float) $collectiblesQuota['remaining'], 2); ?></strong>
+                                        </div>
+                                    </div>
+                                    <div class="dashboard-chart-wrap dashboard-chart-wrap-sm">
+                                        <div class="dashboard-donut-wrap">
+                                            <canvas id="dashboardQuotaChart" height="220"></canvas>
+                                            <div class="dashboard-donut-center">
+                                                <strong><?php echo number_format((float) $collectiblesQuota['percentage'], 1); ?>%</strong>
+                                                <span><?php echo htmlspecialchars((string) $collectiblesQuota['monthLabel']); ?></span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <?php include_once 'footer.php'; ?>
+    </div>
+    <?php renderFooterScripts(); ?>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" defer></script>
     <script>
-        const SELECTOR_SIDEBAR_WRAPPER = ".sidebar-wrapper";
-        const Default = {
-            scrollbarTheme: "os-theme-light",
-            scrollbarAutoHide: "leave",
-            scrollbarClickScroll: true,
-        };
-        document.addEventListener("DOMContentLoaded", function() {
-            const sidebarWrapper = document.querySelector(SELECTOR_SIDEBAR_WRAPPER);
-            if (
-                sidebarWrapper &&
-                typeof OverlayScrollbarsGlobal?.OverlayScrollbars !== "undefined"
-            ) {
-                OverlayScrollbarsGlobal.OverlayScrollbars(sidebarWrapper, {
-                    scrollbars: {
-                        theme: Default.scrollbarTheme,
-                        autoHide: Default.scrollbarAutoHide,
-                        clickScroll: Default.scrollbarClickScroll,
+        document.addEventListener('DOMContentLoaded', function () {
+            if (typeof Chart === 'undefined') {
+                return;
+            }
+
+            Chart.defaults.color = '#dce8ff';
+            Chart.defaults.borderColor = 'rgba(255, 255, 255, 0.08)';
+            Chart.defaults.font.family = 'Source Sans 3, sans-serif';
+
+            var overviewCanvas = document.getElementById('dashboardOverviewChart');
+            if (overviewCanvas) {
+                new Chart(overviewCanvas, {
+                    type: 'line',
+                    data: {
+                        labels: <?php echo json_encode($chartOverview['labels']); ?>,
+                        datasets: [
+                            {
+                                label: 'Registrations',
+                                data: <?php echo json_encode($chartOverview['registrations']); ?>,
+                                borderColor: '#f6c85f',
+                                backgroundColor: 'rgba(246, 200, 95, 0.18)',
+                                tension: 0.35,
+                                fill: true,
+                                pointRadius: 3,
+                                pointHoverRadius: 5
+                            },
+                            {
+                                label: 'Paid Payments',
+                                data: <?php echo json_encode($chartOverview['payments']); ?>,
+                                borderColor: '#4fc3f7',
+                                backgroundColor: 'rgba(79, 195, 247, 0.16)',
+                                tension: 0.35,
+                                fill: true,
+                                pointRadius: 3,
+                                pointHoverRadius: 5
+                            },
+                            {
+                                label: 'Late Payments',
+                                data: <?php echo json_encode($chartOverview['latePayments']); ?>,
+                                borderColor: '#ff7a7a',
+                                backgroundColor: 'rgba(255, 122, 122, 0.14)',
+                                tension: 0.35,
+                                fill: true,
+                                pointRadius: 3,
+                                pointHoverRadius: 5
+                            }
+                        ]
                     },
+                    options: {
+                        maintainAspectRatio: false,
+                        interaction: {
+                            mode: 'index',
+                            intersect: false
+                        },
+                        plugins: {
+                            legend: {
+                                position: 'top',
+                                align: 'start',
+                                labels: {
+                                    usePointStyle: true,
+                                    boxWidth: 10,
+                                    padding: 18
+                                }
+                            }
+                        },
+                        scales: {
+                            x: {
+                                grid: {
+                                    display: false
+                                }
+                            },
+                            y: {
+                                beginAtZero: true,
+                                ticks: {
+                                    precision: 0
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+
+            var quotaCanvas = document.getElementById('dashboardQuotaChart');
+            if (quotaCanvas) {
+                new Chart(quotaCanvas, {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['Collected', 'Remaining'],
+                        datasets: [{
+                            data: [
+                                <?php echo json_encode((float) $collectiblesQuota['collected']); ?>,
+                                <?php echo json_encode((float) $collectiblesQuota['remaining']); ?>
+                            ],
+                            backgroundColor: ['#4fc3f7', 'rgba(255,255,255,0.12)'],
+                            borderColor: ['rgba(79, 195, 247, 0.15)', 'rgba(255,255,255,0.04)'],
+                            borderWidth: 2,
+                            hoverOffset: 6
+                        }]
+                    },
+                    options: {
+                        maintainAspectRatio: false,
+                        cutout: '72%',
+                        plugins: {
+                            legend: {
+                                position: 'bottom',
+                                labels: {
+                                    usePointStyle: true,
+                                    boxWidth: 10,
+                                    padding: 16
+                                }
+                            }
+                        }
+                    }
                 });
             }
         });
-    </script> <!--end::OverlayScrollbars Configure--> <!-- OPTIONAL SCRIPTS --> <!-- sortablejs -->
-    <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js" integrity="sha256-ipiJrswvAR4VAx/th+6zWsdeYmVae0iJuiR+6OqHJHQ=" crossorigin="anonymous"></script> <!-- sortablejs -->
-    <script>
-        const connectedSortables =
-            document.querySelectorAll(".connectedSortable");
-        connectedSortables.forEach((connectedSortable) => {
-            let sortable = new Sortable(connectedSortable, {
-                group: "shared",
-                handle: ".card-header",
-            });
-        });
-
-        const cardHeaders = document.querySelectorAll(
-            ".connectedSortable .card-header",
-        );
-        cardHeaders.forEach((cardHeader) => {
-            cardHeader.style.cursor = "move";
-        });
-    </script> <!-- apexcharts -->
-    <script src="https://cdn.jsdelivr.net/npm/apexcharts@3.37.1/dist/apexcharts.min.js" integrity="sha256-+vh8GkaU7C9/wbSLIcwq82tQ2wTf44aOHA8HlBMwRI8=" crossorigin="anonymous"></script> <!-- ChartJS -->
-    <script>
-        // NOTICE!! DO NOT USE ANY OF THIS JAVASCRIPT
-        // IT'S ALL JUST JUNK FOR DEMO
-        // ++++++++++++++++++++++++++++++++++++++++++
-
-        const sales_chart_options = {
-            series: [{
-                    name: "Digital Goods",
-                    data: [28, 48, 40, 19, 86, 27, 90],
-                },
-                {
-                    name: "Electronics",
-                    data: [65, 59, 80, 81, 56, 55, 40],
-                },
-            ],
-            chart: {
-                height: 300,
-                type: "area",
-                toolbar: {
-                    show: false,
-                },
-            },
-            legend: {
-                show: false,
-            },
-            colors: ["#0d6efd", "#20c997"],
-            dataLabels: {
-                enabled: false,
-            },
-            stroke: {
-                curve: "smooth",
-            },
-            xaxis: {
-                type: "datetime",
-                categories: [
-                    "2023-01-01",
-                    "2023-02-01",
-                    "2023-03-01",
-                    "2023-04-01",
-                    "2023-05-01",
-                    "2023-06-01",
-                    "2023-07-01",
-                ],
-            },
-            tooltip: {
-                x: {
-                    format: "MMMM yyyy",
-                },
-            },
-        };
-
-        const sales_chart = new ApexCharts(
-            document.querySelector("#revenue-chart"),
-            sales_chart_options,
-        );
-        sales_chart.render();
-    </script> <!-- jsvectormap -->
-    <script src="https://cdn.jsdelivr.net/npm/jsvectormap@1.5.3/dist/js/jsvectormap.min.js" integrity="sha256-/t1nN2956BT869E6H4V1dnt0X5pAQHPytli+1nTZm2Y=" crossorigin="anonymous"></script>
-    <script src="https://cdn.jsdelivr.net/npm/jsvectormap@1.5.3/dist/maps/world.js" integrity="sha256-XPpPaZlU8S/HWf7FZLAncLg2SAkP8ScUTII89x9D3lY=" crossorigin="anonymous"></script> <!-- jsvectormap -->
-    <script>
-        const visitorsData = {
-            US: 398, // USA
-            SA: 400, // Saudi Arabia
-            CA: 1000, // Canada
-            DE: 500, // Germany
-            FR: 760, // France
-            CN: 300, // China
-            AU: 700, // Australia
-            BR: 600, // Brazil
-            IN: 800, // India
-            GB: 320, // Great Britain
-            RU: 3000, // Russia
-        };
-
-        // World map by jsVectorMap
-        const map = new jsVectorMap({
-            selector: "#world-map",
-            map: "world",
-        });
-
-        // Sparkline charts
-        const option_sparkline1 = {
-            series: [{
-                data: [1000, 1200, 920, 927, 931, 1027, 819, 930, 1021],
-            }, ],
-            chart: {
-                type: "area",
-                height: 50,
-                sparkline: {
-                    enabled: true,
-                },
-            },
-            stroke: {
-                curve: "straight",
-            },
-            fill: {
-                opacity: 0.3,
-            },
-            yaxis: {
-                min: 0,
-            },
-            colors: ["#DCE6EC"],
-        };
-
-        const sparkline1 = new ApexCharts(
-            document.querySelector("#sparkline-1"),
-            option_sparkline1,
-        );
-        sparkline1.render();
-
-        const option_sparkline2 = {
-            series: [{
-                data: [515, 519, 520, 522, 652, 810, 370, 627, 319, 630, 921],
-            }, ],
-            chart: {
-                type: "area",
-                height: 50,
-                sparkline: {
-                    enabled: true,
-                },
-            },
-            stroke: {
-                curve: "straight",
-            },
-            fill: {
-                opacity: 0.3,
-            },
-            yaxis: {
-                min: 0,
-            },
-            colors: ["#DCE6EC"],
-        };
-
-        const sparkline2 = new ApexCharts(
-            document.querySelector("#sparkline-2"),
-            option_sparkline2,
-        );
-        sparkline2.render();
-
-        const option_sparkline3 = {
-            series: [{
-                data: [15, 19, 20, 22, 33, 27, 31, 27, 19, 30, 21],
-            }, ],
-            chart: {
-                type: "area",
-                height: 50,
-                sparkline: {
-                    enabled: true,
-                },
-            },
-            stroke: {
-                curve: "straight",
-            },
-            fill: {
-                opacity: 0.3,
-            },
-            yaxis: {
-                min: 0,
-            },
-            colors: ["#DCE6EC"],
-        };
-
-        const sparkline3 = new ApexCharts(
-            document.querySelector("#sparkline-3"),
-            option_sparkline3,
-        );
-        sparkline3.render();
-    </script> <!--end::Script-->
-</body><!--end::Body-->
-
+    </script>
+</body>
 </html>
-<?php
-}else{
-    header("Location: ../index.php");
-}
-?>
-
-

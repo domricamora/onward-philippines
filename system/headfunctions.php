@@ -1,121 +1,52 @@
 <?php
 session_start();
-if(isset( $_SESSION['username'])){
-   
-include_once('../conn.php');
 
-$username = $_SESSION['username'];
-$sql = "SELECT * FROM employeetbl WHERE username ='".$username."'";
-$result = $conn->query($sql);
+require_once __DIR__ . '/bootstrap.php';
 
-if ($result->num_rows > 0) {
+$headUser = Auth::requireLogin();
+$memberRepository = new MemberRepository($conn);
+$employeeRepository = new EmployeeRepository($conn);
 
-  while($row = $result->fetch_assoc()) {
-    $id = $row["employeeId"];
-    $fullName = $row["fullName"];
-    $userLevel = $row["userLevel"]; 
-    $dateRegistered = $row["dateRegistered"];
-    $position = $row["position"];
-    $currentId = $row["currentId"];
-  }
-
-} else {
-  
-    header("Location: ../index.php");
+function checkmembership($memberId)
+{
+    global $memberRepository;
+    return $memberRepository->hasMembership((int) $memberId);
 }
 
-function checkmembership($memberId){
-  $host = gethostbyaddr($_SERVER['REMOTE_ADDR']);
-  if( gethostname()=="Nick-Desktop"){
-    $servername = "localhost";
-    $username = "root";
-    $password = "";
-    $dbname = "gofdb";  
-    }else{
-    $servername = "localhost";
-    $username = "jeakadpz_admin";
-    $password = 'V!d--$-l$yxU';
-    $dbname = "jeakadpz_gohDb";
-    };
-  
-    // Create connection
-    $conn = new mysqli($servername, $username, $password, $dbname);
-    // Check connection
-    if ($conn->connect_error) {
-    die("Connection failed: " . $conn->connect_error);
+function getmembername($memberId)
+{
+    global $conn;
+
+    $statement = $conn->prepare(
+        "SELECT CONCAT_WS(' ', firstName, middleName, lastName) AS memberName
+         FROM membertbl
+         WHERE memberId = ?
+         LIMIT 1"
+    );
+
+    if (!$statement) {
+        return;
     }
 
-    $sql = "SELECT membershipId FROM membershipdata WHERE 	memberId ='".$memberId."'";
-    $result = $conn->query($sql);
-    if ($result->num_rows > 0) {
-      return true;
-    };
-};
-function getmembername($memberId){
-  $host = gethostbyaddr($_SERVER['REMOTE_ADDR']);
-  if( gethostname()=="Nick-Desktop"){
-    $servername = "localhost";
-    $username = "root";
-    $password = "";
-    $dbname = "gofdb";  
-    }else{
-    $servername = "localhost";
-    $username = "jeakadpz_admin";
-    $password = 'V!d--$-l$yxU';
-    $dbname = "jeakadpz_gohDb";
-    };
-  
-  // Create connection
-  $conn = new mysqli($servername, $username, $password, $dbname);
-  // Check connection
-  if ($conn->connect_error) {
-    die("Connection failed: " . $conn->connect_error);
-  }
+    $memberId = (int) $memberId;
+    $statement->bind_param('i', $memberId);
+    $statement->execute();
+    $result = $statement->get_result();
+    $row = $result ? $result->fetch_assoc() : null;
+    $statement->close();
 
-
-  $sqlresult = 'SELECT * FROM membertbl WHERE memberId ='.$memberId;
-   $results = $conn->query($sqlresult);
-   
-   while ($row = mysqli_fetch_array($results)) { 
-      $fullName = $row["firstName"]." ".$row["middleName"]." ".$row["lastName"];   
-      echo $fullName;       
-      };
-    
-  };
-
-function getemployeename($employeeId){
-
-  $host = gethostbyaddr($_SERVER['REMOTE_ADDR']);
-  if( gethostname()=="Nick-Desktop"){
-    $servername = "localhost";
-    $username = "root";
-    $password = "";
-    $dbname = "gofdb";  
-    }else{
-    $servername = "localhost";
-    $username = "jeakadpz_admin";
-    $password = 'V!d--$-l$yxU';
-    $dbname = "jeakadpz_gohDb";
-    };
-  
-    // Create connection
-    $conn = new mysqli($servername, $username, $password, $dbname);
-    // Check connection
-    if ($conn->connect_error) {
-    die("Connection failed: " . $conn->connect_error);
-    }
-
-    $sql = "SELECT * FROM employeetbl WHERE employeeId ='".$employeeId."'";
-    $result = $conn->query($sql);
-    
-    if ($result->num_rows > 0) {
-    
-      while($row = $result->fetch_assoc()) {    
-        echo $row["fullName"];   
-       
-      }
-    
-    }
+    echo $row['memberName'] ?? '';
 }
+
+function getemployeename($employeeId)
+{
+    global $employeeRepository;
+    echo $employeeRepository->findNameById((int) $employeeId);
 }
-?>
+
+$id = $headUser['employeeId'];
+$fullName = $headUser['fullName'];
+$userLevel = $headUser['userLevel'];
+$dateRegistered = $headUser['dateRegistered'];
+$position = $headUser['position'];
+$currentId = $headUser['currentId'];

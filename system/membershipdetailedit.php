@@ -1,137 +1,49 @@
 <?php
 session_start();
-if (isset($_POST['update'])){
-    $memberId = $_POST['update'];
-    $referringId = $_POST['referringId'];
-    $beneficiaryFullName = $_POST['beneficiaryFullName'];
-    $beneficiaryAge = $_POST['beneficiaryAge'];
-    $beneficiaryRelationship = $_POST['beneficiaryRelationship'];
-    $beneficiaryAddress = $_POST['beneficiaryAddress'];
-    $sql = "UPDATE membershipdata SET beneficiaryFullName ='".$beneficiaryFullName."', beneficiaryAge ='".$beneficiaryAge."', beneficiaryRelationship ='".$beneficiaryRelationship."', beneficiaryAddress ='".$beneficiaryAddress."', referringId ='".$referringId."' WHERE  memberId =".$memberId;
-    $sql2 = "UPDATE paymenttbl SET employeeId ='".$referringId."' WHERE  memberId =".$memberId;
-                          
-    include_once('../conn.php');    
-    $result = $conn->query($sql2);       
-    if ($conn->query($sql) === TRUE) {
-        echo "<script>alert('Membership Data Updated Successfully');</script>";        
-        header("Location: ../system/membershipdetail.php?memberId=". $memberId);                   
-    } else {
-        echo "<script>alert('Error Updating Membership Data');</script>";
-        header("Location: ../system/membershipdetailedit.php?memberId=". $memberId);                         
-    };  
 
+require_once __DIR__ . '/bootstrap.php';
+require_once __DIR__ . '/footerfunctions.php';
 
-   
-}else{
-if(isset( $_SESSION['username'])){
-   
-    if(isset( $_GET['memberId'])){
-        $memberId=$_GET['memberId'];
-        include_once('../conn.php');     
-        $sql = "SELECT * FROM membershipdata WHERE memberId ='".$memberId."'";
-        $result = $conn->query($sql);        
-        if ($result->num_rows > 0) {        
-            while($row = $result->fetch_assoc()) {   
-                $referringId  = $row["referringId"];   
-                $membershipId = $row["membershipId"];          
-                $applicationDate = $row["applicationDate"];
-                $applicationFormNumber = $row["applicationFormNumber"];
-                $membershipType = $row["membershipType"];
-                $modeOfPayment = $row["modeOfPayment"];
-                $paymentMethod = $row["paymentMethod"];
-                
-                $referringId = $row["referringId"];
-                $beneficiaryFullName = $row["beneficiaryFullName"];       
-                $beneficiaryAge = $row["beneficiaryAge"];
-                $beneficiaryAddress = $row["beneficiaryAddress"];
-                $beneficiaryRelationship = $row["beneficiaryRelationship"];                        
-            };
-        } else {        
-           
-        };
+Auth::requireExactUserLevel(1.0);
 
-function getmembername($memberId){
-    $host = gethostbyaddr($_SERVER['REMOTE_ADDR']);
-    if( gethostname()=="Spectre"){
-        $servername = "localhost";
-        $username = "root";
-        $password = "";
-        $dbname = "gofdb";  
-    }else{
-        $servername = "localhost";
-        $username = "jeakadpz_admin";
-        $password = 'V!d--$-l$yxU';
-        $dbname = "jeakadpz_gohDb";
-    };            
-    $conn = new mysqli($servername, $username, $password, $dbname);
-    if ($conn->connect_error) {
-        die("Connection failed: " . $conn->connect_error);
-    };
-    $sql = "SELECT * FROM membertbl WHERE 	memberId ='".$memberId."'";
-    $result = $conn->query($sql);
-    if ($result->num_rows > 0) {
-        while($row = $result->fetch_assoc()) {               
-            $fullName = $row["firstName"]." ".$row["middleName"]." ".$row["lastName"];
-            return $fullName;
-            };
-    };
-}
-function getemployeename($employeeId){
-    $host = gethostbyaddr($_SERVER['REMOTE_ADDR']);
-    if( gethostname()=="Spectre"){
-        $servername = "localhost";
-        $username = "root";
-        $password = "";
-        $dbname = "gofdb";  
-    }else{
-        $servername = "localhost";
-        $username = "jeakadpz_admin";
-        $password = 'V!d--$-l$yxU';
-        $dbname = "jeakadpz_gohDb";
-    };            
-    $conn = new mysqli($servername, $username, $password, $dbname);
-    if ($conn->connect_error) {
-        die("Connection failed: " . $conn->connect_error);
-    };
-    $sql = "SELECT * FROM employeetbl WHERE employeeId ='".$employeeId."'";
-    $result = $conn->query($sql);
-    if ($result->num_rows > 0) {
-        while($row = $result->fetch_assoc()) {               
-            $fullName = $row["fullName"];
-            return $fullName;
-            };
-    };
+$paymentRepository = new PaymentRepository($conn);
+$employeeRepository = new EmployeeRepository($conn);
+$memberId = isset($_GET['memberId']) ? (int) $_GET['memberId'] : (int) ($_POST['update'] ?? 0);
 
+if (isset($_POST['update'])) {
+    $updated = $paymentRepository->updateMembershipDetail($memberId, [
+        'beneficiaryFullName' => trim((string) $_POST['beneficiaryFullName']),
+        'beneficiaryAge' => trim((string) $_POST['beneficiaryAge']),
+        'beneficiaryRelationship' => trim((string) $_POST['beneficiaryRelationship']),
+        'beneficiaryAddress' => trim((string) $_POST['beneficiaryAddress']),
+        'referringId' => (int) $_POST['referringId'],
+    ]);
+
+    header('Location: ' . ($updated ? 'membershipdetail.php?memberId=' . $memberId : 'membershipdetailedit.php?memberId=' . $memberId));
+    exit;
 }
 
+$membership = $memberId > 0 ? $paymentRepository->findMembershipDetail($memberId) : null;
+$employees = $employeeRepository->listEmployees();
+
+if (!$membership) {
+    header('Location: membertable.php');
+    exit;
+}
+
+$backUrl = (string) ($_SERVER['HTTP_REFERER'] ?? 'membertable.php');
 ?>
 <!DOCTYPE html>
-<html lang="en"> <!--begin::Head-->
+<html lang="en">
+<?php include_once 'head.php'; ?>
+<body class="layout-fixed sidebar-expand-lg bg-body-tertiary">
+    <div class="app-wrapper">
+        <?php include_once 'header.php'; ?>
+        <?php include_once 'sidebar.php'; ?>
 
-<?php
-include_once('head.php');
-?>
- <!--begin::Body-->
-<style>
-    .font-weight-bold{
-        font-weight:bold;
-
-    }
-    .member-name{
-        font-weight:bold;
-        margin-left:10px;
-    }
-</style>
-<body class="layout-fixed sidebar-expand-lg bg-body-tertiary"> <!--begin::App Wrapper-->
-
-
-    <div class="app-wrapper"> 
-    <?php include_once('header.php'); ?>  
-    <?php include_once('sidebar.php'); ?>
-        
-        <main class="app-main"> <!--begin::App Content Header-->
-            <div class="app-content-header"> <!--begin::Container-->
-                <div class="container-fluid"> <!--begin::Row-->
+        <main class="app-main">
+            <div class="app-content-header">
+                <div class="container-fluid">
                     <div class="row">
                         <div class="col-sm-6">
                             <h3 class="mb-0">Membership Detail</h3>
@@ -139,139 +51,72 @@ include_once('head.php');
                         <div class="col-sm-6">
                             <ol class="breadcrumb float-sm-end">
                                 <li class="breadcrumb-item"><a href="#">Home</a></li>
-                                <li class="breadcrumb-item active" aria-current="page">
-                                Membership Detail
-                                </li>
+                                <li class="breadcrumb-item active" aria-current="page">Membership Detail</li>
                             </ol>
                         </div>
-                    </div> <!--end::Row-->
-                </div> <!--end::Container-->
-            </div> <!--end::App Content Header--> <!--begin::App Content-->
-            <div class="app-content"> <!--begin::Container-->
-                <div class="container-fluid"> <!--begin::Row-->
+                    </div>
+                </div>
+            </div>
+
+            <div class="app-content">
+                <div class="container-fluid">
                     <div class="row">
-
-                    
-
                         <div class="col-md-12">
-                            <div class="card card-info card-outline mb-6">
+                            <div class="card card-info card-outline mb-6 page-card">
                                 <div class="card-header">
-                                    <h5 class="card-title h5 member-name"><?php echo getmembername($memberId); ?></h5>
-                                </div> <!-- /.card-header -->
-                                <div class="card-body">
-                                <form action="restructurepay.php" method="POST">
-                                    <ul class="list-group">
-                                        <li class="list-group-item active">Membership Information</li>
-                                        <li class="list-group-item"><table class="table table-bordered"><tr><td><p class="font-weight-bold">Application Date: </p><?php echo $applicationDate ;?> </td></tr></table></li>
-                                        <li class="list-group-item"><table class="table table-bordered"><tr><td><p class="font-weight-bold">Application No.: </p><input type="text" class="form-control" id="applicationFormNumber" name="applicationFormNumber" value="<?php echo $applicationFormNumber;?>" required></td>
-                                        <td><p class="font-weight-bold">Membership Type:</p>
-                                      
-                                            <input type="hidden" value="<?php echo $referringId; ?>" id="referringId" name="referringId" />
-                                            <input type="hidden" value="<?php echo $membershipId; ?>" id="membershipId" name="membershipId" />
-                                            <input type="hidden" value="<?php echo $referringId; ?>" id="emnployeeId" name="emnployeeId" />
-                                            <input type="hidden" value="<?php echo $memberId; ?>" id="memberId" name="memberId" />
-                                            <input type="hidden" value="<?php echo $modeOfPayment; ?>" id="modeOfPayment" name="modeOfPayment" />
-                                            <input type="hidden" value="<?php echo $membershipType; ?>" id="updateType" name="updateType" />
-                                            <input type="hidden" value="updateType" id="action" name="action" />
-                                        <select class="form-control" id="membershipType" name="membershipType" >
-                                            <option <?php if ($membershipType == "Silver"){ echo "Selected";};?> value="Silver">Silver</option>
-                                            <option <?php if ($membershipType == "Gold"){ echo "Selected";};?> value="Gold">Gold</option>
-                                        </select>
-                                           
-                                          
-                                        
-                                        </td><td> <br/> <button type="submit" class="btn btn-warning">Update Membership Type</button></td></tr> </form></table></li>
-                                   
-                                        <li class="list-group-item"><table class="table table-bordered"><tr><td><p class="font-weight-bold">Mode of Payment: </p><?php echo $modeOfPayment;?></td>
-                                        <td><p class="font-weight-bold">Payment Method:</p> <?php echo $paymentMethod;?></td></tr></table></li>
-                                       
-                                        <li class="list-group-item"><table class="table table-bordered"><tr>
-                                        <td>
-                                        <form action="membershipdetailedit.php" method="POST">
-                                        
-                                            <input type="hidden" value="<?php echo $_GET['memberId'];?>" name="update" id="update">
-                                        <p class="font-weight-bold">Referred By: </p>
-                                        <select class="form-select" id="referringId" name="referringId" required>
-                                        <option value="<?php echo $referringId;?>"><?php echo getemployeename($referringId);?></option>                                             
-                                           <?php
-                                            $sql = "SELECT * FROM employeetbl";
-                                            $result = $conn->query($sql);                                            
-                                            if ($result->num_rows > 0) {                                            
-                                              while($row = $result->fetch_assoc()) {
-                                                $employeeId = $row["employeeId"];
-                                                $fullName = $row["fullName"];
-                                               echo '<option value="'.$employeeId.'">'.$fullName.'</option>';                                                 
-                                              };
-                                            };
-                                            ?>
-                                            </select>     
-                                       
-                                       </tr></table></li>
-                                        <li class="list-group-item list-group-item-success">Beneficiary Information</li>                                 
-                                        <li class="list-group-item"><table class="table table-bordered">
-                                    
-                                            <tr>
-                                            <td><p class="font-weight-bold">Beneficiary Name: </p><input type="text" class="form-control" id="beneficiaryFullName" name="beneficiaryFullName" value="<?php echo $beneficiaryFullName;?>" required>
-                                            </td>
-                                            <td><p class="font-weight-bold">Age: </p><input type="text" class="form-control" id="beneficiaryAge" name="beneficiaryAge" value="<?php echo $beneficiaryAge;?>" required></td>
-                                            <td><p class="font-weight-bold">Relationship:</p><input type="text" class="form-control" id="beneficiaryRelationship" name="beneficiaryRelationship" value=" <?php echo $beneficiaryRelationship;?>" required></td></tr></table></li>
-                                        <li class="list-group-item"><span><p class="font-weight-bold">Address: </p><input type="text" class="form-control" id="beneficiaryAddress" name="beneficiaryAddress" value="<?php echo $beneficiaryAddress;?>" required>
-                                        <div class="valid-feedback">Looks good!</div></span></li>
-                                        
-                                    </ul>
-                                </div> <!-- /.card-body -->
-                                <div class="card-footer">   <a role="button"  class="btn btn-success" href="<?php echo $_SERVER['HTTP_REFERER']; ?>">Back To Member List</a>     <button type="submit" class="btn btn-warning">Update Information</button>
+                                    <h5 class="card-title h5 fw-bold"><?php echo htmlspecialchars((string) $membership['memberName']); ?></h5>
+                                </div>
+                                <form action="membershipdetailedit.php" method="post">
+                                    <div class="card-body">
+                                        <input type="hidden" name="update" value="<?php echo (int) $memberId; ?>">
+                                        <ul class="list-group">
+                                            <li class="list-group-item active">Membership Information</li>
+                                            <li class="list-group-item"><strong>Application Date:</strong> <?php echo htmlspecialchars((string) $membership['applicationDate']); ?></li>
+                                            <li class="list-group-item"><strong>Application No.:</strong> <?php echo htmlspecialchars((string) $membership['applicationFormNumber']); ?> | <strong>Membership Type:</strong> <?php echo htmlspecialchars((string) $membership['membershipType']); ?></li>
+                                            <li class="list-group-item"><strong>Mode of Payment:</strong> <?php echo htmlspecialchars((string) $membership['modeOfPayment']); ?> | <strong>Payment Method:</strong> <?php echo htmlspecialchars((string) $membership['paymentMethod']); ?></li>
+                                            <li class="list-group-item">
+                                                <label for="referringId" class="form-label fw-bold">Referred By</label>
+                                                <select class="form-select" id="referringId" name="referringId" required>
+                                                    <?php foreach ($employees as $employee) { ?>
+                                                        <option value="<?php echo (int) $employee['employeeId']; ?>" <?php echo (int) $employee['employeeId'] === (int) $membership['referringId'] ? 'selected' : ''; ?>>
+                                                            <?php echo htmlspecialchars((string) $employee['fullName']); ?>
+                                                        </option>
+                                                    <?php } ?>
+                                                </select>
+                                            </li>
+                                            <li class="list-group-item list-group-item-success">Beneficiary Information</li>
+                                            <li class="list-group-item">
+                                                <label for="beneficiaryFullName" class="form-label fw-bold">Beneficiary Name</label>
+                                                <input type="text" class="form-control" id="beneficiaryFullName" name="beneficiaryFullName" value="<?php echo htmlspecialchars((string) $membership['beneficiaryFullName']); ?>" required>
+                                            </li>
+                                            <li class="list-group-item">
+                                                <label for="beneficiaryAge" class="form-label fw-bold">Age</label>
+                                                <input type="text" class="form-control" id="beneficiaryAge" name="beneficiaryAge" value="<?php echo htmlspecialchars((string) $membership['beneficiaryAge']); ?>" required>
+                                            </li>
+                                            <li class="list-group-item">
+                                                <label for="beneficiaryRelationship" class="form-label fw-bold">Relationship</label>
+                                                <input type="text" class="form-control" id="beneficiaryRelationship" name="beneficiaryRelationship" value="<?php echo htmlspecialchars((string) $membership['beneficiaryRelationship']); ?>" required>
+                                            </li>
+                                            <li class="list-group-item">
+                                                <label for="beneficiaryAddress" class="form-label fw-bold">Address</label>
+                                                <input type="text" class="form-control" id="beneficiaryAddress" name="beneficiaryAddress" value="<?php echo htmlspecialchars((string) $membership['beneficiaryAddress']); ?>" required>
+                                            </li>
+                                        </ul>
+                                    </div>
+                                    <div class="card-footer">
+                                        <a class="btn btn-success" href="<?php echo htmlspecialchars($backUrl); ?>">Back To Member List</a>
+                                        <button type="submit" class="btn btn-warning">Update Information</button>
+                                    </div>
                                 </form>
-                                
-                              </div>
-                            </div> <!-- /.card -->
-                       
-                        </div> <!-- /.col -->
-                       
-                    </div> <!--end::Row-->
-                </div> <!--end::Container-->
-            </div> <!--end::App Content-->
-        </main> <!--end::App Main-->   
-        <?php
-        include_once('footer.php');
-        ?> 
-    </div> <!--end::App Wrapper--> <!--begin::Script--> <!--begin::Third Party Plugin(OverlayScrollbars)-->
-    <script src="https://cdn.jsdelivr.net/npm/overlayscrollbars@2.3.0/browser/overlayscrollbars.browser.es6.min.js" integrity="sha256-H2VM7BKda+v2Z4+DRy69uknwxjyDRhszjXFhsL4gD3w=" crossorigin="anonymous"></script> <!--end::Third Party Plugin(OverlayScrollbars)--><!--begin::Required Plugin(popperjs for Bootstrap 5)-->
-    <script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.11.8/dist/umd/popper.min.js" integrity="sha256-whL0tQWoY1Ku1iskqPFvmZ+CHsvmRWx/PIoEvIeWh4I=" crossorigin="anonymous"></script> <!--end::Required Plugin(popperjs for Bootstrap 5)--><!--begin::Required Plugin(Bootstrap 5)-->
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.min.js" integrity="sha256-YMa+wAM6QkVyz999odX7lPRxkoYAan8suedu4k2Zur8=" crossorigin="anonymous"></script> <!--end::Required Plugin(Bootstrap 5)--><!--begin::Required Plugin(AdminLTE)-->
-    <script src="../../../dist/js/adminlte.js"></script> <!--end::Required Plugin(AdminLTE)--><!--begin::OverlayScrollbars Configure-->
-    <script>
-        const SELECTOR_SIDEBAR_WRAPPER = ".sidebar-wrapper";
-        const Default = {
-            scrollbarTheme: "os-theme-light",
-            scrollbarAutoHide: "leave",
-            scrollbarClickScroll: true,
-        };
-        document.addEventListener("DOMContentLoaded", function() {
-            const sidebarWrapper = document.querySelector(SELECTOR_SIDEBAR_WRAPPER);
-            if (
-                sidebarWrapper &&
-                typeof OverlayScrollbarsGlobal?.OverlayScrollbars !== "undefined"
-            ) {
-                OverlayScrollbarsGlobal.OverlayScrollbars(sidebarWrapper, {
-                    scrollbars: {
-                        theme: Default.scrollbarTheme,
-                        autoHide: Default.scrollbarAutoHide,
-                        clickScroll: Default.scrollbarClickScroll,
-                    },
-                });
-            }
-        });
-    </script> <!--end::OverlayScrollbars Configure--> <!--end::Script-->
-</body><!--end::Body-->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
 
+        <?php include_once 'footer.php'; ?>
+    </div>
+    <?php renderFooterScripts(); ?>
+</body>
 </html>
-<?php
-    } else {
-        header("Location: ../system/membertable.php");
-    }
-}else{
-    header("Location: ../index.php");
-}
-}
-?>

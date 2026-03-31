@@ -1,158 +1,350 @@
 <?php
-session_start();
+require_once __DIR__ . '/system/lib/Auth.php';
 
-// Database connection
+Auth::start();
+
 $hostname = gethostbyaddr($_SERVER['REMOTE_ADDR']);
-if( $hostname=="Spectre"){
-    $host = "localhost";
-    $user = "root";
-    $pass = "";
-    $dbname = "gofdb";  
-    }else{
-    $host = "localhost";
-    $user = "jeakadpz_admin";
+if ($hostname === 'Spectre') {
+    $host = 'localhost';
+    $user = 'root';
+    $pass = '';
+    $dbname = 'gofdb';
+} else {
+    $host = 'localhost';
+    $user = 'jeakadpz_admin';
     $pass = 'V!d--$-l$yxU';
-    $dbname = "jeakadpz_gohDb";
-    };
+    $dbname = 'jeakadpz_gohDb';
+}
 
+$errorMessage = '';
 
 try {
     $pdo = new PDO("mysql:host=$host;dbname=$dbname", $user, $pass);
     $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-} catch (PDOException $e) {
-    die("Could not connect to the database: " . $e->getMessage());
+} catch (PDOException $exception) {
+    die('Could not connect to the database: ' . $exception->getMessage());
 }
 
-// Check if the form is submitted
-if ($_SERVER["REQUEST_METHOD"] == "POST") {
-    $username = $_POST['username'];
-    $password = $_POST['password'];
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $inputUsername = trim($_POST['username'] ?? '');
+    $inputPassword = (string) ($_POST['password'] ?? '');
 
-    // Prepare and execute query
-    $stmt = $pdo->prepare("SELECT password, fullName, employeeId  FROM employeetbl WHERE username = :username");
-    $stmt->execute(['username' => $username]);
-    $user = $stmt->fetch(PDO::FETCH_ASSOC);
+    $statement = $pdo->prepare(
+        'SELECT password, fullName, employeeId, username, userLevel, dateRegistered, position, currentId
+         FROM employeetbl
+         WHERE username = :username
+         LIMIT 1'
+    );
+    $statement->execute(['username' => $inputUsername]);
+    $account = $statement->fetch(PDO::FETCH_ASSOC);
 
-    // Verify the password
-    if ($user && password_verify($password, $user['password'])) {
-       
+    if ($account && password_verify($inputPassword, $account['password'])) {
+        Auth::login([
+            'employeeId' => $account['employeeId'],
+            'username' => $account['username'],
+            'fullName' => $account['fullName'],
+            'userLevel' => $account['userLevel'],
+            'dateRegistered' => $account['dateRegistered'],
+            'position' => $account['position'],
+            'currentId' => $account['currentId'],
+        ]);
 
+        date_default_timezone_set('Asia/Manila');
+        $logStatement = $pdo->prepare(
+            'INSERT INTO systemlog (date, time, name, action) VALUES (:date, :time, :name, :action)'
+        );
+        $logStatement->execute([
+            'date' => date('m/d/Y'),
+            'time' => date('H:i:s'),
+            'name' => $account['fullName'],
+            'action' => 'Logged In',
+        ]);
 
-        // Store user info in session
-        $_SESSION['username'] = $username;  
-         $_SESSION['employeeId'] =  $user['employeeId'];
-        echo "Login successful! Welcome, " . htmlspecialchars($username);
-        header("Location: system/index.php");
- 
-       // Redirect or do further processing here
-
-       // log the timestamp user into the system log
-         if( gethostname()=="Spectre"){
-        $servername = "localhost";
-        $username = "root";
-        $password = "";
-        $dbname = "gofdb";  
-        }else{
-        $servername = "localhost";
-        $username = "jeakadpz_admin";
-        $password = 'V!d--$-l$yxU';
-        $dbname = "jeakadpz_gohDb";
-        };
-    // Create connection
-    $conn = new mysqli($servername, $username, $password, $dbname);
-    // Check connection
-    if ($conn->connect_error) {
-    die("Connection failed: " . $conn->connect_error);
+        header('Location: system/index.php');
+        exit;
     }
-          date_default_timezone_set('Asia/Manila');
-        $logindate =  date('m/d/Y');
-        $logintime = date('H:i:s');
-        $fullname = $user['fullName'];
- $agentsql = "INSERT INTO systemlog (date, time, name, action) VALUES ('$logindate', '$logintime', '$fullname' ,'Logged In')";
- $conn->query($agentsql);
-    } else {
-        echo "Invalid username or password.";
-    }
+
+    $errorMessage = 'Invalid username or password.';
 }
 ?>
 <!DOCTYPE html>
-<html lang="en"> <!--begin::Head-->
-
+<html lang="en">
 <head>
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
-    <title>Onward Philippines  | Login Page</title><!--begin::Primary Meta Tags-->
+    <title>Onward Philippines | Login</title>
     <link rel="icon" type="image/x-icon" href="images/favicon.png">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="title" content="Onward Philippines | Login Page">
     <meta name="author" content="We.Connect">
     <meta name="description" content="Onward Philippines System Login Page.">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/source-sans-3@5.0.12/index.css" integrity="sha256-tXJfXfp6Ewt1ilPzLDtQnJV4hclT9XuaZUKyUvmyr+Q=" crossorigin="anonymous"><!--end::Fonts--><!--begin::Third Party Plugin(OverlayScrollbars)-->
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/overlayscrollbars@2.3.0/styles/overlayscrollbars.min.css" integrity="sha256-dSokZseQNT08wYEWiz5iLI8QPlKxG+TswNRD8k35cpg=" crossorigin="anonymous"><!--end::Third Party Plugin(OverlayScrollbars)--><!--begin::Third Party Plugin(Bootstrap Icons)-->
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.min.css" integrity="sha256-Qsx5lrStHZyR9REqhUF8iQt73X06c8LGIUPzpOhwRrI=" crossorigin="anonymous"><!--end::Third Party Plugin(Bootstrap Icons)--><!--begin::Required Plugin(AdminLTE)-->
-    <link rel="stylesheet" href="admin/dist/css/adminlte.css"><!--end::Required Plugin(AdminLTE)-->
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/source-sans-3@5.0.12/index.css" integrity="sha256-tXJfXfp6Ewt1ilPzLDtQnJV4hclT9XuaZUKyUvmyr+Q=" crossorigin="anonymous">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.min.css" integrity="sha256-Qsx5lrStHZyR9REqhUF8iQt73X06c8LGIUPzpOhwRrI=" crossorigin="anonymous">
+    <link rel="stylesheet" href="admin/dist/css/adminlte.css">
     <style>
-     body{
-            background:#eee url("images/bg.png") no-repeat fixed center;
+        :root {
+            --op-red: #6d0b12;
+            --op-red-dark: #3d0409;
+            --op-blue: #0a3f86;
+            --op-cream: rgba(255, 251, 244, 0.94);
+            --op-ink: #1b2230;
+        }
+
+        body.login-page {
+            min-height: 100vh;
+            margin: 0;
+            font-family: "Source Sans 3", sans-serif;
+            background:
+                linear-gradient(135deg, rgba(10, 63, 134, 0.92), rgba(61, 4, 9, 0.92)),
+                url("images/bg.png") center/cover no-repeat fixed;
+            color: var(--op-ink);
+        }
+
+        .login-shell {
+            min-height: 100vh;
+            display: grid;
+            grid-template-columns: minmax(0, 1.2fr) minmax(320px, 420px);
+            align-items: stretch;
+        }
+
+        .login-brand {
+            display: flex;
+            align-items: flex-end;
+            padding: 3rem;
+        }
+
+        .brand-panel {
+            max-width: 560px;
+            color: #fff;
+        }
+
+        .brand-mark {
+            width: 110px;
+            height: 110px;
+            object-fit: contain;
+            margin-bottom: 1.25rem;
+            border-radius: 24px;
+            background: rgba(255, 255, 255, 0.12);
+            padding: 1rem;
+            backdrop-filter: blur(10px);
+        }
+
+        .brand-title {
+            margin: 0;
+            font-size: clamp(2rem, 4vw, 3.5rem);
+            line-height: 0.95;
+            font-weight: 900;
+            letter-spacing: 0.04em;
+        }
+
+        .brand-subtitle {
+            margin-top: 1rem;
+            max-width: 34rem;
+            font-size: 1.05rem;
+            line-height: 1.6;
+            color: rgba(255, 255, 255, 0.82);
+        }
+
+        .login-panel {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 2rem;
+            background: rgba(255, 255, 255, 0.08);
+            backdrop-filter: blur(8px);
+        }
+
+        .login-card {
+            width: 100%;
+            border: 0;
+            border-radius: 26px;
+            overflow: hidden;
+            box-shadow: 0 30px 80px rgba(8, 17, 36, 0.28);
+            background: var(--op-cream);
+        }
+
+        .login-card-body {
+            padding: 2.25rem;
+        }
+
+        .login-kicker {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.35rem 0.8rem;
+            border-radius: 999px;
+            background: rgba(10, 63, 134, 0.1);
+            color: var(--op-blue);
+            font-size: 0.9rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+        }
+
+        .login-title {
+            margin: 1rem 0 0.25rem;
+            font-size: 2rem;
+            font-weight: 800;
+            color: var(--op-red-dark);
+        }
+
+        .login-copy {
+            margin: 0 0 1.5rem;
+            color: #4f5968;
+            font-size: 1rem;
+        }
+
+        .login-form {
+            display: grid;
+            gap: 1rem;
+        }
+
+        .login-field {
+            display: flex;
+            align-items: center;
+            gap: 0.85rem;
+            min-height: 3.4rem;
+            padding: 0.4rem 0.95rem;
+            border: 1px solid rgba(27, 34, 48, 0.12);
+            border-radius: 16px;
+            background: rgba(255, 255, 255, 0.82);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
+            transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+        }
+
+        .login-field:focus-within {
+            border-color: rgba(10, 63, 134, 0.4);
+            box-shadow: 0 0 0 0.25rem rgba(10, 63, 134, 0.1);
+            transform: translateY(-1px);
+        }
+
+        .login-field-icon {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 2.2rem;
+            height: 2.2rem;
+            border-radius: 12px;
+            background: linear-gradient(135deg, rgba(10, 63, 134, 0.14), rgba(109, 11, 18, 0.1));
+            color: var(--op-blue);
+            font-size: 1rem;
+            flex-shrink: 0;
+        }
+
+        .login-input {
+            width: 100%;
+            border: 0;
+            outline: 0;
+            background: transparent;
+            color: var(--op-ink);
+            font-size: 1rem;
+            font-weight: 600;
+            padding: 0;
+            box-shadow: none !important;
+        }
+
+        .login-input::placeholder {
+            color: #6d7786;
+            font-weight: 500;
+        }
+
+        .btn-login {
+            min-height: 3rem;
+            border: 0;
+            border-radius: 16px;
+            background: linear-gradient(135deg, var(--op-red), var(--op-blue));
+            color: #fff;
+            font-weight: 800;
+            letter-spacing: 0.04em;
+            box-shadow: 0 16px 32px rgba(36, 41, 82, 0.2);
+            transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
+        }
+
+        .btn-login:hover {
+            color: #fff;
+            filter: brightness(1.04);
+            transform: translateY(-1px);
+            box-shadow: 0 20px 40px rgba(36, 41, 82, 0.24);
+        }
+
+        .btn-login:focus {
+            color: #fff;
+            box-shadow: 0 0 0 0.25rem rgba(10, 63, 134, 0.16), 0 18px 36px rgba(36, 41, 82, 0.22);
+        }
+
+        .alert-danger {
+            border: 0;
+            border-radius: 16px;
+            background: linear-gradient(135deg, rgba(109, 11, 18, 0.1), rgba(231, 76, 60, 0.16));
+            color: #7b1118;
+            font-weight: 700;
+            box-shadow: inset 0 0 0 1px rgba(109, 11, 18, 0.08);
+        }
+
+        .login-note {
+            margin-top: 1.5rem;
+            color: #5c6472;
+            font-size: 0.95rem;
+        }
+
+        @media (max-width: 991px) {
+            .login-shell {
+                grid-template-columns: 1fr;
+            }
+
+            .login-brand {
+                align-items: center;
+                padding: 2rem 1.5rem 0;
+            }
+
+            .login-panel {
+                padding-top: 1.5rem;
+            }
         }
     </style>
-</head> <!--end::Head--> <!--begin::Body-->
+</head>
+<body class="login-page">
+    <div class="login-shell">
+        <section class="login-brand">
+            <div class="brand-panel">
+                <img class="brand-mark" src="images/op-logo-small.png" alt="Onward Philippines logo" loading="eager" decoding="async" width="110" height="110">
+                <p class="login-kicker"><i class="bi bi-shield-lock"></i> Secure Access</p>
+                <h1 class="brand-title">ONWARDS PHILIPPINES</h1>
+                <p class="brand-subtitle">Bayanihan Damayan People's National Movement admin portal for memberships, collections, reports, and day-to-day account operations.</p>
+            </div>
+        </section>
 
-<body class="login-page bg-body-secondary">
-    <div class="login-box">
-        <div class="login-logo"> <a href="../index2.html"><b>Onwards Philippines</b></a> </div> <!-- /.login-logo -->
-        <div class="card">
-            <div class="card-body login-card-body">
-                <p class="login-box-msg">Sign in to start your session</p>
-                <form action="login.php" method="post">
-                    <div class="input-group mb-3"> <input type="username" name="username" class="form-control" placeholder="Username">
-                        <div class="input-group-text"> <span class="bi bi-person-fill"></span> </div>
-                    </div>
-                    <div class="input-group mb-3"> <input type="password" name="password" class="form-control" placeholder="Password">
-                        <div class="input-group-text"> <span class="bi bi-lock-fill"></span> </div>
-                    </div> <!--begin::Row-->
-                    <div class="row">
-                        <div class="col-8">
-                            <div class="form-check"> <input class="form-check-input" type="checkbox" value="" id="flexCheckDefault"> <label class="form-check-label" for="flexCheckDefault">
-                                    Remember Me
-                                </label> </div>
-                        </div> <!-- /.col -->
-                        <div class="col-4">
-                            <div class="d-grid gap-2"> <button type="submit" value="login" class="btn btn-primary">Sign In</button> </div>
-                        </div> <!-- /.col -->
-                    </div> <!--end::Row-->
-                </form>
-               
-              
-            </div> <!-- /.login-card-body -->
-        </div>
-    </div> <!-- /.login-box --> <!--begin::Third Party Plugin(OverlayScrollbars)-->
-    <script src="https://cdn.jsdelivr.net/npm/overlayscrollbars@2.3.0/browser/overlayscrollbars.browser.es6.min.js" integrity="sha256-H2VM7BKda+v2Z4+DRy69uknwxjyDRhszjXFhsL4gD3w=" crossorigin="anonymous"></script> <!--end::Third Party Plugin(OverlayScrollbars)--><!--begin::Required Plugin(popperjs for Bootstrap 5)-->
-    <script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.11.8/dist/umd/popper.min.js" integrity="sha256-whL0tQWoY1Ku1iskqPFvmZ+CHsvmRWx/PIoEvIeWh4I=" crossorigin="anonymous"></script> <!--end::Required Plugin(popperjs for Bootstrap 5)--><!--begin::Required Plugin(Bootstrap 5)-->
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.min.js" integrity="sha256-YMa+wAM6QkVyz999odX7lPRxkoYAan8suedu4k2Zur8=" crossorigin="anonymous"></script> <!--end::Required Plugin(Bootstrap 5)--><!--begin::Required Plugin(AdminLTE)-->
-    <script src="admin/dist/js/adminlte.js"></script> <!--end::Required Plugin(AdminLTE)--><!--begin::OverlayScrollbars Configure-->
-    <script>
-        const SELECTOR_SIDEBAR_WRAPPER = ".sidebar-wrapper";
-        const Default = {
-            scrollbarTheme: "os-theme-light",
-            scrollbarAutoHide: "leave",
-            scrollbarClickScroll: true,
-        };
-        document.addEventListener("DOMContentLoaded", function() {
-            const sidebarWrapper = document.querySelector(SELECTOR_SIDEBAR_WRAPPER);
-            if (
-                sidebarWrapper &&
-                typeof OverlayScrollbarsGlobal?.OverlayScrollbars !== "undefined"
-            ) {
-                OverlayScrollbarsGlobal.OverlayScrollbars(sidebarWrapper, {
-                    scrollbars: {
-                        theme: Default.scrollbarTheme,
-                        autoHide: Default.scrollbarAutoHide,
-                        clickScroll: Default.scrollbarClickScroll,
-                    },
-                });
-            }
-        });
-    </script> <!--end::OverlayScrollbars Configure--> <!--end::Script-->
-</body><!--end::Body-->
+        <section class="login-panel">
+            <div class="card login-card">
+                <div class="card-body login-card-body">
+                    <p class="login-kicker"><i class="bi bi-person-badge"></i> Admin Portal</p>
+                    <h2 class="login-title">Sign in</h2>
+                    <p class="login-copy">Use your assigned username and password to access the dashboard.</p>
 
+                    <?php if ($errorMessage !== '') { ?>
+                        <div class="alert alert-danger" role="alert">
+                            <?php echo htmlspecialchars($errorMessage); ?>
+                        </div>
+                    <?php } ?>
+
+                    <form action="login.php" method="post" novalidate class="login-form">
+                        <div class="login-field">
+                            <span class="login-field-icon"><i class="bi bi-person-fill"></i></span>
+                            <input type="text" name="username" class="login-input" placeholder="Username" autocomplete="username" required>
+                        </div>
+                        <div class="login-field">
+                            <span class="login-field-icon"><i class="bi bi-lock-fill"></i></span>
+                            <input type="password" name="password" class="login-input" placeholder="Password" autocomplete="current-password" required>
+                        </div>
+                        <div class="d-grid">
+                            <button type="submit" class="btn btn-login">Sign In</button>
+                        </div>
+                    </form>
+
+                    <p class="login-note">Need access help? Contact the system administrator.</p>
+                </div>
+            </div>
+        </section>
+    </div>
+</body>
 </html>

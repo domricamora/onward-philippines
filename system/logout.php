@@ -1,68 +1,25 @@
 <?php
-session_start();
-function getemployeename($employeeId){
+require_once __DIR__ . '/bootstrap.php';
 
-        $host = gethostbyaddr($_SERVER['REMOTE_ADDR']);
-        if( gethostname()=="Spectre"){
-          $servername = "localhost";
-          $username = "root";
-          $password = "";
-          $dbname = "gofdb";  
-          }else{
-          $servername = "localhost";
-          $username = "jeakadpz_admin";
-          $password = 'V!d--$-l$yxU';
-          $dbname = "jeakadpz_gohDb";
-          };
-        
-          // Create connection
-          $conn = new mysqli($servername, $username, $password, $dbname);
-          // Check connection
-          if ($conn->connect_error) {
-          die("Connection failed: " . $conn->connect_error);
-          }
-      
-          $sql = "SELECT * FROM employeetbl WHERE employeeId ='".$employeeId."'";
-          $result = $conn->query($sql);
-          
-          if ($result->num_rows > 0) {
-          
-            while($row = $result->fetch_assoc()) {    
-              return $row["fullName"];   
-             
-            }
-          
-          }
-      }
+Auth::start();
 
- // log the timestamp user off the system 
-         if( gethostname()=="Spectre"){
-        $servername = "localhost";
-        $username = "root";
-        $password = "";
-        $dbname = "gofdb";  
-        }else{
-        $servername = "localhost";
-        $username = "jeakadpz_admin";
-        $password = 'V!d--$-l$yxU';
-        $dbname = "jeakadpz_gohDb";
-        };
-    // Create connection
-    $conn = new mysqli($servername, $username, $password, $dbname);
-    // Check connection
-    if ($conn->connect_error) {
-    die("Connection failed: " . $conn->connect_error);
-    }
-          date_default_timezone_set('Asia/Manila');
-        $logindate =  date('m/d/Y');
-        $logintime = date('H:i:s');
-        $fullname =  getemployeename($_SESSION['employeeId']);
- $agentsql = "INSERT INTO systemlog (date, time, name, action) VALUES ('$logindate', '$logintime', '$fullname' ,'Logged Out')";
- $conn->query($agentsql);
-session_destroy();
-// or...
-unset($_SESSION['username']);
+if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !Auth::validateLogoutRequest($_POST['logout_token'] ?? null)) {
+    header('Location: ./index.php');
+    exit;
+}
 
-header('Location:../index.php');
+$currentUser = Auth::currentUser();
 
-?>
+if ($currentUser !== null) {
+    $systemLogRepository = new SystemLogRepository($conn);
+    $systemLogRepository->logAction((string) ($currentUser['fullName'] ?? ''), 'Logged Out');
+}
+
+header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+header('Pragma: no-cache');
+header('Expires: Thu, 01 Jan 1970 00:00:00 GMT');
+
+Auth::logout();
+
+header('Location: ../index.php');
+exit;
