@@ -110,8 +110,8 @@ function memberStatusBadge(string $status): string
                                                 <th style="width: 4%" data-sort-index="0">#</th>
                                                 <th style="width: 10%" data-sort-index="1">Member ID</th>
                                                 <th style="width: 15%" data-sort-index="2">Member Name</th>
-                                                <th style="width: 24%">User Actions</th>
-                                                <th style="width: 28%">Member Actions</th>
+                                                <th style="width: 24%" data-sort-index="3">User Actions</th>
+                                                <th style="width: 28%" data-sort-index="4">Member Actions</th>
                                                 <th style="width: 9%" data-sort-index="5">Note</th>
                                                 <th style="width: 10%" data-sort-index="6">Status</th>
                                             </tr>
@@ -163,6 +163,6 @@ function memberStatusBadge(string $status): string
 
         <?php include_once 'footer.php'; ?>
     </div>
-    <?php renderFooterScripts(); ?>
+    <?php renderFooterScripts('#myTable'); ?>
 </body>
 </html>
