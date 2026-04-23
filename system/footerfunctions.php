@@ -11,6 +11,7 @@ function renderFooterScripts(?string $tableSelector = null, ?string $searchSelec
         <script>
             document.addEventListener('DOMContentLoaded', function () {
                 OnwardAdmin.initSidebar();
+                OnwardAdmin.initPrintButtons();
                 OnwardAdmin.initPaginatedTable('<?php echo addslashes($tableSelector); ?>', {
                     searchInput: <?php echo $searchSelector ? "'" . addslashes($searchSelector) . "'" : 'null'; ?>,
                     pageSize: <?php echo (int) $pageSize; ?>
@@ -21,6 +22,7 @@ function renderFooterScripts(?string $tableSelector = null, ?string $searchSelec
         <script>
             document.addEventListener('DOMContentLoaded', function () {
                 OnwardAdmin.initSidebar();
+                OnwardAdmin.initPrintButtons();
                 OnwardAdmin.initAllTables();
             });
         </script>

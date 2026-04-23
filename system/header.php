@@ -17,7 +17,7 @@ $logoutToken = Auth::logoutToken();
         </ul>
         <ul class="navbar-nav ms-auto align-items-center gap-2">
             <li class="nav-item">
-                <button type="button" class="btn btn-outline-secondary btn-sm" onclick="window.print()">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-print-page>
                     <i class="bi bi-printer"></i>
                     <span class="d-none d-md-inline">Print Page</span>
                 </button>

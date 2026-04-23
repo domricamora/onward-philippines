@@ -1,4 +1,144 @@
 const OnwardAdmin = (() => {
+    function buildPrintDocument(title, bodyHtml) {
+        const stylesheetLinks = Array.from(document.querySelectorAll('link[rel="stylesheet"]'))
+            .map((link) => link.outerHTML)
+            .join("");
+
+        return `<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>${title}</title>
+    ${stylesheetLinks}
+    <style>
+        body {
+            background: #fff;
+            color: #000;
+            margin: 24px;
+        }
+
+        .print-shell {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .print-title {
+            margin-bottom: 16px;
+        }
+
+        .table-responsive {
+            overflow: visible !important;
+        }
+
+        .table-toolbar,
+        .table-pagination,
+        .btn,
+        .breadcrumb,
+        .app-header,
+        .app-sidebar,
+        .app-footer,
+        .modal-header .btn-close,
+        [data-table-search] {
+            display: none !important;
+        }
+
+        .modal,
+        .modal-dialog,
+        .modal-content,
+        .modal-body,
+        .card,
+        .card-body,
+        .card-header,
+        .container-fluid,
+        .row,
+        [class*="col-"] {
+            display: block !important;
+            width: 100% !important;
+            max-width: none !important;
+            margin: 0 !important;
+            padding-left: 0 !important;
+            padding-right: 0 !important;
+            border: 0 !important;
+            box-shadow: none !important;
+        }
+
+        table {
+            width: 100% !important;
+            border-collapse: collapse;
+        }
+
+        th,
+        td {
+            border: 1px solid #dee2e6 !important;
+            padding: 8px !important;
+            vertical-align: top;
+        }
+    </style>
+</head>
+<body>
+    <div class="print-shell">
+        <h1 class="print-title">${title}</h1>
+        ${bodyHtml}
+    </div>
+</body>
+</html>`;
+    }
+
+    function printHtml(title, bodyHtml) {
+        const printWindow = window.open("", "_blank", "width=1200,height=800");
+
+        if (!printWindow) {
+            return;
+        }
+
+        printWindow.document.open();
+        printWindow.document.write(buildPrintDocument(title, bodyHtml));
+        printWindow.document.close();
+        printWindow.focus();
+
+        const triggerPrint = () => {
+            printWindow.focus();
+            printWindow.print();
+            printWindow.close();
+        };
+
+        if (printWindow.document.readyState === "complete") {
+            setTimeout(triggerPrint, 150);
+            return;
+        }
+
+        printWindow.addEventListener("load", () => {
+            setTimeout(triggerPrint, 150);
+        }, { once: true });
+    }
+
+    function printNode(node, title = "Print View") {
+        if (!node) {
+            return;
+        }
+
+        const clone = node.cloneNode(true);
+        printHtml(title, clone.outerHTML);
+    }
+
+    function printCurrentView() {
+        const activeModal = Array.from(document.querySelectorAll(".modal.show"))
+            .reverse()
+            .find((modal) => modal.querySelector(".modal-body"));
+
+        if (activeModal) {
+            const modalTitle = activeModal.querySelector(".modal-title")?.textContent?.trim() || "Details";
+            const modalBody = activeModal.querySelector(".modal-body");
+            printNode(modalBody, modalTitle);
+            return;
+        }
+
+        const mainContent = document.querySelector(".app-main");
+        const title = document.querySelector(".app-content-header h3")?.textContent?.trim() || document.title || "Print View";
+        printNode(mainContent, title);
+    }
+
     function initSidebar() {
         const sidebarWrapper = document.querySelector(".sidebar-wrapper");
         const sidebar = document.querySelector(".app-sidebar");
@@ -86,6 +226,26 @@ const OnwardAdmin = (() => {
         return wrapper;
     }
 
+    function createPrintableTable(table, rows, title) {
+        const clonedTable = table.cloneNode(true);
+        const clonedBody = clonedTable.tBodies[0];
+
+        if (!clonedBody) {
+            return `<div>${table.outerHTML}</div>`;
+        }
+
+        clonedBody.innerHTML = "";
+        rows.forEach((row) => {
+            clonedBody.appendChild(row.cloneNode(true));
+        });
+
+        return `
+            <div class="print-table-view">
+                <div class="table-responsive">${clonedTable.outerHTML}</div>
+            </div>
+        `;
+    }
+
     function createToolbar(wrapper, table, options = {}) {
         if (wrapper.previousElementSibling && wrapper.previousElementSibling.classList.contains("table-toolbar")) {
             return {
@@ -117,7 +277,6 @@ const OnwardAdmin = (() => {
         printButton.type = "button";
         printButton.className = "btn btn-outline-secondary btn-sm";
         printButton.innerHTML = `<i class="bi bi-printer"></i><span>Print</span>`;
-        printButton.addEventListener("click", () => window.print());
 
         actions.appendChild(searchWrap);
         actions.appendChild(printButton);
@@ -153,6 +312,7 @@ const OnwardAdmin = (() => {
         const searchInput = options.searchInput
             ? document.querySelector(options.searchInput)
             : toolbarData.searchInput;
+        const printButton = toolbarData.toolbar.querySelector(".bi-printer")?.closest("button");
 
         let currentPage = 1;
         let sortIndex = null;
@@ -309,7 +469,26 @@ const OnwardAdmin = (() => {
             render();
         });
 
+        printButton?.addEventListener("click", () => {
+            const printableRows = sortRows(filteredRows());
+            const printTitle = options.title || table.dataset.title || "List View";
+            printHtml(printTitle, createPrintableTable(table, printableRows, printTitle));
+        });
+
         render();
+    }
+
+    function initPrintButtons() {
+        document.querySelectorAll("[data-print-page]").forEach((button) => {
+            if (button.dataset.printReady === "true") {
+                return;
+            }
+
+            button.dataset.printReady = "true";
+            button.addEventListener("click", () => {
+                printCurrentView();
+            });
+        });
     }
 
     function initAllTables() {
@@ -332,7 +511,10 @@ const OnwardAdmin = (() => {
 
     return {
         initSidebar,
+        initPrintButtons,
         initPaginatedTable,
-        initAllTables
+        initAllTables,
+        printCurrentView,
+        printNode
     };
 })();
