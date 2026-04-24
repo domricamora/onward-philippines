@@ -16,6 +16,7 @@ function renderFooterScripts(?string $tableSelector = null, ?string $searchSelec
                     searchInput: <?php echo $searchSelector ? "'" . addslashes($searchSelector) . "'" : 'null'; ?>,
                     pageSize: <?php echo (int) $pageSize; ?>
                 });
+                OnwardAdmin.initAllTables();
             });
         </script>
     <?php } else { ?>
