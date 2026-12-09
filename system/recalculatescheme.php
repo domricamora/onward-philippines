@@ -174,7 +174,7 @@ try {
                                     <div class="d-flex align-items-center justify-content-center gap-3">
                                         <div>
                                             <div class="text-muted small">Member</div>
-                                            <div class="fw-bold fs-4" style="color: #0f172a !important;"><?php echo htmlspecialchars((string) $selectedAccount['memberName']); ?></div>
+                                            <div class="fw-bold fs-4" style="color: #ffffff !important;"><?php echo htmlspecialchars((string) $selectedAccount['memberName']); ?></div>
                                             <div class="text-muted small">Member #<?php echo (int) $memberId; ?></div>
                                         </div>
                                         <div class="border-start border-end border-secondary px-3">
