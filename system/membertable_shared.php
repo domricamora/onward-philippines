@@ -137,6 +137,7 @@ function directoryStatusBadge(string $status): string
                                                             <?php } ?>
                                                             <a class="btn btn-primary btn-sm" href="memberpaymentlist.php?memberId=<?php echo (int) $member['memberId']; ?>">View Payment Schedule</a>
                                                             <a class="btn btn-success btn-sm" href="paidpaymentlist.php?memberId=<?php echo (int) $member['memberId']; ?>">View Paid Payments</a>
+                                                            <a class="btn btn-outline-primary btn-sm" href="recalculatescheme.php?memberId=<?php echo (int) $member['memberId']; ?>">Change Payment Scheme</a>
                                                         <?php } else { ?>
                                                             <a class="btn btn-success btn-sm" href="newmembership.php?memberId=<?php echo (int) $member['memberId']; ?>">Apply For Membership</a>
                                                         <?php } ?>

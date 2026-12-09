@@ -837,8 +837,13 @@ final class PaymentRepository
         $this->db = $db;
     }
 
-    public function listPaidPayments(): array
+    public function listPaidPayments(int $limit = 50, int $offset = 0, string $search = ''): array
     {
+        $limit = min(max(1, $limit), 100);
+        $offset = max(0, $offset);
+        $types = '';
+        $params = [];
+        $searchSql = $this->paidPaymentSearchSql($search, $types, $params);
         $sql = "
             SELECT
                 p.paymentId,
@@ -854,13 +859,110 @@ final class PaymentRepository
             FROM paymenttbl p
             LEFT JOIN membertbl m ON m.memberId = p.memberId
             LEFT JOIN employeetbl e ON e.employeeId = p.employeeId
-            WHERE p.status = 'paid'
+            WHERE p.status = 'paid' {$searchSql}
             ORDER BY STR_TO_DATE(p.paymentDate, '%m/%d/%Y') DESC, p.paymentId DESC
+            LIMIT ? OFFSET ?
         ";
 
-        $result = $this->db->query($sql);
+        $types .= 'ii';
+        $params[] = $limit;
+        $params[] = $offset;
+        $statement = $this->db->prepare($sql);
 
-        return $result ? $result->fetch_all(MYSQLI_ASSOC) : [];
+        if (!$statement) {
+            throw new RuntimeException('Unable to prepare the paid payments list.');
+        }
+
+        bindStatementParams($statement, $types, $params);
+
+        if (!$statement->execute()) {
+            $statement->close();
+            throw new RuntimeException('Unable to load the paid payments list.');
+        }
+
+        $result = $statement->get_result();
+        $payments = $result ? $result->fetch_all(MYSQLI_ASSOC) : [];
+        $statement->close();
+
+        return $payments;
+    }
+
+    public function paidPaymentsSummary(string $search = ''): array
+    {
+        $types = '';
+        $params = [];
+        $searchSql = $this->paidPaymentSearchSql($search, $types, $params);
+        $statement = $this->db->prepare(
+            "SELECT COUNT(*) AS totalCount, COALESCE(SUM(p.amount), 0) AS totalAmount
+             FROM paymenttbl p
+             LEFT JOIN membertbl m ON m.memberId = p.memberId
+             LEFT JOIN employeetbl e ON e.employeeId = p.employeeId
+             WHERE p.status = 'paid' {$searchSql}"
+        );
+
+        if (!$statement) {
+            throw new RuntimeException('Unable to prepare the paid payments summary.');
+        }
+
+        if ($types !== '') {
+            bindStatementParams($statement, $types, $params);
+        }
+
+        if (!$statement->execute()) {
+            $statement->close();
+            throw new RuntimeException('Unable to load the paid payments summary.');
+        }
+
+        $result = $statement->get_result();
+        $summary = $result ? $result->fetch_assoc() : null;
+        $statement->close();
+
+        if (!$summary) {
+            throw new RuntimeException('Paid payments summary was unavailable.');
+        }
+
+        return $summary;
+    }
+
+    private function paidPaymentSearchSql(string $search, string &$types, array &$params): string
+    {
+        $search = trim($search);
+
+        if ($search === '') {
+            return '';
+        }
+
+        $pattern = '%' . $search . '%';
+        $types .= 'ssssss';
+        array_push($params, $pattern, $pattern, $pattern, $pattern, $pattern, $pattern);
+
+        return " AND (
+            CAST(p.memberId AS CHAR) LIKE ?
+            OR p.orNumber LIKE ?
+            OR p.paymentDate LIKE ?
+            OR p.dueDate LIKE ?
+            OR CONCAT_WS(' ', m.firstName, m.middleName, m.lastName) LIKE ?
+            OR e.fullName LIKE ?
+        )";
+    }
+
+    private function unpaidPaymentSearchSql(string $search, string &$types, array &$params): string
+    {
+        $search = trim($search);
+
+        if ($search === '') {
+            return '';
+        }
+
+        $pattern = '%' . $search . '%';
+        $types .= 'ss';
+        $params[] = $pattern;
+        $params[] = $pattern;
+
+        return " AND (
+            CAST(p.memberId AS CHAR) LIKE ?
+            OR CONCAT_WS(' ', m.firstName, m.middleName, m.lastName) LIKE ?
+        )";
     }
 
     public function listMemberPayments(int $memberId, ?string $status = null): array
@@ -910,14 +1012,24 @@ final class PaymentRepository
         return $payments;
     }
 
-    public function listUnpaidPayments(string $sortBy = 'dueDate'): array
+    public function listUnpaidPayments(
+        int $limit = 50,
+        int $offset = 0,
+        string $sortBy = 'dueDate',
+        string $search = ''
+    ): array
     {
+        $limit = min(max(1, $limit), 100);
+        $offset = max(0, $offset);
         $orderBy = "STR_TO_DATE(p.dueDate, '%m/%d/%Y') ASC, p.paymentId ASC";
 
         if ($sortBy === 'memberId') {
             $orderBy = 'p.memberId ASC, p.paymentId ASC';
         }
 
+        $types = '';
+        $params = [];
+        $searchSql = $this->unpaidPaymentSearchSql($search, $types, $params);
         $sql = "
             SELECT
                 p.paymentId,
@@ -927,22 +1039,72 @@ final class PaymentRepository
                 p.dueDate,
                 p.status,
                 CONCAT_WS(' ', m.firstName, m.middleName, m.lastName) AS memberName,
-                COALESCE(paidTotals.paidAmount, 0) AS paidAmount
+                COALESCE((
+                    SELECT SUM(paid.amount)
+                    FROM paymenttbl paid
+                    WHERE paid.membershipId = p.membershipId
+                      AND paid.status = 'paid'
+                ), 0) AS paidAmount
             FROM paymenttbl p
             LEFT JOIN membertbl m ON m.memberId = p.memberId
-            LEFT JOIN (
-                SELECT membershipId, SUM(amount) AS paidAmount
-                FROM paymenttbl
-                WHERE status = 'paid'
-                GROUP BY membershipId
-            ) AS paidTotals ON paidTotals.membershipId = p.membershipId
-            WHERE p.status = 'unpaid'
+            WHERE p.status = 'unpaid' {$searchSql}
             ORDER BY {$orderBy}
+            LIMIT ? OFFSET ?
         ";
 
-        $result = $this->db->query($sql);
+        $types .= 'ii';
+        $params[] = $limit;
+        $params[] = $offset;
+        $statement = $this->db->prepare($sql);
 
-        return $result ? $result->fetch_all(MYSQLI_ASSOC) : [];
+        if (!$statement) {
+            throw new RuntimeException('Unable to prepare unpaid payments list.');
+        }
+
+        bindStatementParams($statement, $types, $params);
+
+        if (!$statement->execute()) {
+            $statement->close();
+            throw new RuntimeException('Unable to load unpaid payments list.');
+        }
+
+        $result = $statement->get_result();
+        $payments = $result ? $result->fetch_all(MYSQLI_ASSOC) : [];
+        $statement->close();
+
+        return $payments;
+    }
+
+    public function countUnpaidPayments(string $search = ''): int
+    {
+        $types = '';
+        $params = [];
+        $searchSql = $this->unpaidPaymentSearchSql($search, $types, $params);
+        $statement = $this->db->prepare(
+            "SELECT COUNT(*) AS totalCount
+             FROM paymenttbl p
+             LEFT JOIN membertbl m ON m.memberId = p.memberId
+             WHERE p.status = 'unpaid' {$searchSql}"
+        );
+
+        if (!$statement) {
+            throw new RuntimeException('Unable to prepare unpaid payments count.');
+        }
+
+        if ($types !== '') {
+            bindStatementParams($statement, $types, $params);
+        }
+
+        if (!$statement->execute()) {
+            $statement->close();
+            throw new RuntimeException('Unable to count unpaid payments.');
+        }
+
+        $result = $statement->get_result();
+        $row = $result ? $result->fetch_assoc() : null;
+        $statement->close();
+
+        return (int) ($row['totalCount'] ?? 0);
     }
 
     public function listDuePayments(?string $dateRange = null, ?string $setDueDate = null): array
@@ -1012,9 +1174,10 @@ final class PaymentRepository
     public function listCommissionReportPayments(?string $dateRange = null): array
     {
         $payments = $this->listSalesReportPayments($dateRange);
+        $paidCounts = $this->paidCountsForMembers(array_column($payments, 'memberId'));
 
         foreach ($payments as &$payment) {
-            $paidCount = $this->paidCountForMember((int) $payment['memberId']);
+            $paidCount = $paidCounts[(int) $payment['memberId']] ?? 0;
             $rate = $paidCount <= 12 ? 0.5 : 0.25;
             $payment['paidCount'] = $paidCount;
             $payment['agentCommission'] = (float) $payment['amount'] * $rate;
@@ -1053,9 +1216,10 @@ final class PaymentRepository
         $result = $statement->get_result();
         $payments = $result ? $result->fetch_all(MYSQLI_ASSOC) : [];
         $statement->close();
+        $paidCounts = $this->paidCountsForMembers(array_column($payments, 'memberId'));
 
         foreach ($payments as &$payment) {
-            $paidCount = $this->paidCountForMember((int) $payment['memberId']);
+            $paidCount = $paidCounts[(int) $payment['memberId']] ?? 0;
             $commission = 0.0;
 
             if ((string) $payment['payAgent'] === 'Coordinator') {
@@ -1071,100 +1235,74 @@ final class PaymentRepository
         return $payments;
     }
 
-    public function listCoordinatorCollectibles(int $employeeId): array
+    public function listCoordinatorCollectibles(int $employeeId, int $limit = 51, int $offset = 0): array
     {
-        $thresholdTimestamp = strtotime(date('m/d/Y', strtotime('-1 month'))) ?: 0;
+        $limit = min(max(1, $limit), 101);
+        $offset = max(0, $offset);
         $statement = $this->db->prepare(
             "SELECT
-                p.paymentId,
-                p.memberId,
-                p.employeeId,
-                p.dueDate,
-                p.amount,
-                p.status,
+                oldestPayment.paymentId,
+                collectible.memberId,
+                collectible.employeeId,
+                oldestPayment.dueDate,
+                oldestPayment.amount,
+                oldestPayment.status,
                 CONCAT_WS(' ', m.firstName, m.middleName, m.lastName) AS memberName,
                 COALESCE(NULLIF(m.address, ''), '') AS address,
                 COALESCE(NULLIF(m.cellPhone1, ''), '') AS memberNumber,
-                COALESCE(NULLIF(m.status, ''), '') AS memberStatus
-             FROM paymenttbl p
-             LEFT JOIN membertbl m ON m.memberId = p.memberId
-             WHERE p.employeeId = ?
-               AND p.status = 'unpaid'
-             ORDER BY STR_TO_DATE(p.dueDate, '%m/%d/%Y') ASC, p.memberId ASC, p.paymentId ASC"
+                COALESCE(NULLIF(m.status, ''), '') AS memberStatus,
+                collectible.monthsLate,
+                DATE_FORMAT(collectible.oldestDueDate, '%m/%d/%Y') AS oldestDueDate
+             FROM (
+                SELECT employeeId, memberId,
+                       MIN(STR_TO_DATE(dueDate, '%m/%d/%Y')) AS oldestDueDate,
+                       COUNT(*) AS monthsLate
+                FROM paymenttbl
+                WHERE employeeId = ?
+                  AND status = 'unpaid'
+                  AND STR_TO_DATE(dueDate, '%m/%d/%Y') <= DATE_SUB(CURDATE(), INTERVAL 1 MONTH)
+                GROUP BY employeeId, memberId
+             ) AS collectible
+             JOIN paymenttbl oldestPayment ON oldestPayment.paymentId = (
+                SELECT p2.paymentId
+                FROM paymenttbl p2
+                WHERE p2.employeeId = collectible.employeeId
+                  AND p2.memberId = collectible.memberId
+                  AND p2.status = 'unpaid'
+                  AND STR_TO_DATE(p2.dueDate, '%m/%d/%Y') = collectible.oldestDueDate
+                ORDER BY p2.paymentId ASC
+                LIMIT 1
+             )
+             LEFT JOIN membertbl m ON m.memberId = collectible.memberId
+             ORDER BY collectible.monthsLate DESC, memberName ASC
+             LIMIT ? OFFSET ?"
         );
 
         if (!$statement) {
             return [];
         }
 
-        $statement->bind_param('i', $employeeId);
+        $statement->bind_param('iii', $employeeId, $limit, $offset);
         $statement->execute();
         $result = $statement->get_result();
         $rows = $result ? $result->fetch_all(MYSQLI_ASSOC) : [];
         $statement->close();
 
-        $collectibles = [];
-
-        foreach ($rows as $row) {
-            $dueDate = (string) ($row['dueDate'] ?? '');
-            $dueTimestamp = strtotime($dueDate) ?: 0;
-
-            if ($dueTimestamp === 0 || $dueTimestamp > $thresholdTimestamp) {
-                continue;
-            }
-
-            $memberId = (int) ($row['memberId'] ?? 0);
-            $monthsLate = $this->monthsLateFromDueDate($dueDate);
-
-            if (!isset($collectibles[$memberId])) {
-                $collectibles[$memberId] = [
-                    'paymentId' => (int) ($row['paymentId'] ?? 0),
-                    'memberId' => $memberId,
-                    'memberName' => (string) ($row['memberName'] ?? ''),
-                    'address' => (string) ($row['address'] ?? ''),
-                    'memberNumber' => (string) ($row['memberNumber'] ?? ''),
-                    'memberStatus' => (string) ($row['memberStatus'] ?? ''),
-                    'collectibleAmount' => (float) ($row['amount'] ?? 0),
-                    'monthsLate' => 0,
-                    'oldestDueDate' => $dueDate,
-                ];
-            }
-
-            if ($monthsLate >= 1) {
-                $collectibles[$memberId]['monthsLate']++;
-            }
-
-            $storedOldestDueTimestamp = strtotime((string) $collectibles[$memberId]['oldestDueDate']) ?: PHP_INT_MAX;
-
-            if ($dueTimestamp < $storedOldestDueTimestamp) {
-                $collectibles[$memberId]['oldestDueDate'] = $dueDate;
-                $collectibles[$memberId]['paymentId'] = (int) ($row['paymentId'] ?? 0);
-                $collectibles[$memberId]['collectibleAmount'] = (float) ($row['amount'] ?? 0);
-            }
+        foreach ($rows as &$row) {
+            $row['collectibleAmount'] = (float) $row['amount'];
+            $row['monthsLate'] = (int) $row['monthsLate'];
         }
+        unset($row);
 
-        usort($collectibles, static function (array $left, array $right): int {
-            if ($left['monthsLate'] === $right['monthsLate']) {
-                return strcmp((string) $left['memberName'], (string) $right['memberName']);
-            }
-
-            return (int) $right['monthsLate'] <=> (int) $left['monthsLate'];
-        });
-
-        return $collectibles;
+        return $rows;
     }
 
-    public function listDormantAccounts(): array
+    public function listDormantAccounts(int $limit = 51, int $offset = 0): array
     {
-        $qualifiedMemberIds = $this->qualifiedDormantMemberIds();
-
-        if ($qualifiedMemberIds === []) {
-            return [];
-        }
-
-        $placeholders = implode(', ', array_fill(0, count($qualifiedMemberIds), '?'));
-        $types = str_repeat('i', count($qualifiedMemberIds));
-        $sql = "
+        $limit = min(max(1, $limit), 101);
+        $offset = max(0, $offset);
+        $statement = $this->db->prepare(
+            "
             SELECT
                 p.paymentId,
                 p.memberId,
@@ -1174,38 +1312,418 @@ final class PaymentRepository
                 p.status,
                 CONCAT_WS(' ', m.firstName, m.middleName, m.lastName) AS memberName,
                 COALESCE(NULLIF(m.status, ''), '') AS memberStatus,
-                COALESCE(paidTotals.paidAmount, 0) AS paidAmount,
-                COALESCE(paidTotals.paidCount, 0) AS paidCount
+                COALESCE((
+                    SELECT SUM(paid.amount)
+                    FROM paymenttbl paid
+                    WHERE paid.memberId = p.memberId AND paid.status = 'paid'
+                ), 0) AS paidAmount,
+                COALESCE((
+                    SELECT COUNT(*)
+                    FROM paymenttbl paid
+                    WHERE paid.memberId = p.memberId AND paid.status = 'paid'
+                ), 0) AS paidCount
             FROM paymenttbl p
             LEFT JOIN membertbl m ON m.memberId = p.memberId
-            LEFT JOIN (
-                SELECT memberId, SUM(amount) AS paidAmount, COUNT(*) AS paidCount
-                FROM paymenttbl
-                WHERE status = 'paid'
-                GROUP BY memberId
-            ) AS paidTotals ON paidTotals.memberId = p.memberId
-            WHERE p.status = 'unpaid' AND p.memberId IN ({$placeholders})
+            WHERE p.status = 'unpaid'
+              AND (
+                  EXISTS (
+                      SELECT 1
+                      FROM paymenttbl qualified
+                      WHERE qualified.memberId = p.memberId
+                        AND qualified.status = 'unpaid'
+                        AND STR_TO_DATE(qualified.dueDate, '%m/%d/%Y') <= DATE_SUB(CURDATE(), INTERVAL 3 MONTH)
+                  )
+                  OR LOWER(COALESCE(NULLIF(m.status, ''), '')) = 'forfeited'
+              )
             ORDER BY STR_TO_DATE(p.dueDate, '%m/%d/%Y') ASC, p.memberId ASC, p.paymentId ASC
-        ";
-
-        $statement = $this->db->prepare($sql);
+            LIMIT ? OFFSET ?
+            "
+        );
 
         if (!$statement) {
             return [];
         }
 
-        bindStatementParams($statement, $types, $qualifiedMemberIds);
+        $statement->bind_param('ii', $limit, $offset);
         $statement->execute();
+        $result = $statement->get_result();
+        $accounts = [];
+
+        if ($result) {
+            while ($row = $result->fetch_assoc()) {
+                $row['monthsLate'] = $this->monthsLateFromDueDate((string) ($row['dueDate'] ?? ''));
+                $accounts[] = $row;
+            }
+        }
+        $statement->close();
+
+        return $accounts;
+    }
+
+    public function listAccountsForRecalculation(
+        int $limit = 26,
+        int $offset = 0,
+        ?int $memberId = null,
+        ?int $employeeId = null
+    ): array
+    {
+        $limit = min(max(1, $limit), 101);
+        $offset = max(0, $offset);
+        $sql = "
+            SELECT
+                md.membershipId,
+                md.memberId,
+                md.membershipType,
+                md.modeOfPayment,
+                md.referringId,
+                CONCAT_WS(' ', m.firstName, m.middleName, m.lastName) AS memberName,
+                COALESCE(NULLIF(m.status, ''), '') AS memberStatus,
+                COALESCE(paymentTotals.paidAmount, 0) AS paidAmount,
+                COALESCE(paymentTotals.pastDueAmount, 0) AS pastDueAmount,
+                COALESCE(paymentTotals.unpaidCount, 0) AS unpaidCount,
+                CASE
+                    WHEN md.membershipType = 'Gold' THEN 21600
+                    WHEN md.membershipType = 'Silver' THEN 12000
+                    ELSE 0
+                END AS contractTotal
+            FROM membershipdata md
+            LEFT JOIN membertbl m ON m.memberId = md.memberId
+            LEFT JOIN (
+                SELECT
+                    membershipId,
+                    SUM(CASE WHEN status = 'paid' THEN amount ELSE 0 END) AS paidAmount,
+                    SUM(CASE
+                        WHEN status = 'unpaid'
+                         AND STR_TO_DATE(dueDate, '%m/%d/%Y') <= CURDATE()
+                        THEN amount ELSE 0
+                    END) AS pastDueAmount,
+                    SUM(CASE WHEN status = 'unpaid' THEN 1 ELSE 0 END) AS unpaidCount
+                FROM paymenttbl
+                WHERE membershipId IN (
+                    SELECT membershipId
+                    FROM membershipdata
+                    WHERE membershipType IN ('Gold', 'Silver')
+                )
+                GROUP BY membershipId
+            ) AS paymentTotals ON paymentTotals.membershipId = md.membershipId
+            WHERE md.membershipType IN ('Gold', 'Silver')
+              AND (
+                  COALESCE(paymentTotals.unpaidCount, 0) > 0
+                  OR LOWER(COALESCE(NULLIF(m.status, ''), '')) = 'forfeited'
+                  OR LOWER(COALESCE(NULLIF(m.status, ''), '')) = 'active'
+              )
+        ";
+
+        $types = '';
+        $params = [];
+
+        if ($memberId !== null) {
+            $sql .= ' AND md.memberId = ?';
+            $types .= 'i';
+            $params[] = $memberId;
+        }
+
+        if ($employeeId !== null) {
+            $sql .= ' AND CAST(md.referringId AS UNSIGNED) = ?';
+            $types .= 'i';
+            $params[] = $employeeId;
+        }
+
+        $sql .= "
+            ORDER BY
+                CASE WHEN LOWER(COALESCE(NULLIF(m.status, ''), '')) = 'forfeited' THEN 0 ELSE 1 END,
+                COALESCE(paymentTotals.pastDueAmount, 0) DESC,
+                m.lastName ASC,
+                m.firstName ASC
+            LIMIT ? OFFSET ?
+        ";
+        $types .= 'ii';
+        $params[] = $limit;
+        $params[] = $offset;
+
+        $statement = $this->db->prepare($sql);
+
+        if (!$statement) {
+            throw new RuntimeException('Unable to prepare accounts for recalculation.');
+        }
+
+        bindStatementParams($statement, $types, $params);
+
+        if (!$statement->execute()) {
+            $statement->close();
+            throw new RuntimeException('Unable to load accounts for recalculation.');
+        }
+
         $result = $statement->get_result();
         $accounts = $result ? $result->fetch_all(MYSQLI_ASSOC) : [];
         $statement->close();
 
-        foreach ($accounts as &$row) {
-            $row['monthsLate'] = $this->monthsLateFromDueDate((string) ($row['dueDate'] ?? ''));
-        }
-        unset($row);
-
         return $accounts;
+    }
+
+    public function previewMembershipRecalculation(
+        int $memberId,
+        ?string $modeOfPayment = null,
+        ?int $employeeId = null
+    ): ?array
+    {
+        $accounts = $this->listAccountsForRecalculation(1, 0, $memberId, $employeeId);
+        $account = $accounts[0] ?? null;
+
+        if (!$account) {
+            return null;
+        }
+
+        $modeOfPayment ??= (string) $account['modeOfPayment'];
+        $membershipType = (string) $account['membershipType'];
+        $schedule = $this->membershipScheduleDefinition($membershipType, $modeOfPayment);
+
+        if ($schedule === null) {
+            return null;
+        }
+
+        $amounts = $this->calculateRecalculationAmounts(
+            (int) $account['contractTotal'],
+            (int) $account['paidAmount'],
+            (int) $account['pastDueAmount'],
+            (int) $schedule['amount']
+        );
+        $futureBalance = $amounts['remainingBalance'] - $amounts['amountDueNow'];
+
+        $account['remainingBalance'] = $amounts['remainingBalance'];
+        $account['pastDueAmount'] = $amounts['pastDueAmount'];
+        $account['amountDueNow'] = $amounts['amountDueNow'];
+        $account['newInstallmentAmount'] = (int) $schedule['amount'];
+        $account['futureBalance'] = $futureBalance;
+        $account['upcomingInstallmentAmount'] = min((int) $schedule['amount'], $futureBalance);
+        $account['futureInstallmentCount'] = $futureBalance > 0
+            ? (int) ceil($futureBalance / (int) $schedule['amount'])
+            : 0;
+        $account['nextDueDate'] = $futureBalance > 0
+            ? $this->addMonthsToDate(date('m/d/Y'), (int) $schedule['months'])
+            : null;
+        $account['newModeOfPayment'] = $modeOfPayment;
+
+        return $account;
+    }
+
+    public function recalculateMembershipSchedule(
+        int $memberId,
+        string $modeOfPayment,
+        ?int $employeeId = null
+    ): int
+    {
+        $this->db->begin_transaction();
+
+        try {
+            $membershipSql = 'SELECT membershipId, referringId, membershipType
+                              FROM membershipdata
+                              WHERE memberId = ?';
+
+            if ($employeeId !== null) {
+                $membershipSql .= ' AND CAST(referringId AS UNSIGNED) = ?';
+            }
+
+            $membershipSql .= ' LIMIT 1 FOR UPDATE';
+            $membershipStatement = $this->db->prepare($membershipSql);
+
+            if (!$membershipStatement) {
+                throw new RuntimeException('Unable to prepare membership lookup.');
+            }
+
+            if ($employeeId !== null) {
+                $membershipStatement->bind_param('ii', $memberId, $employeeId);
+            } else {
+                $membershipStatement->bind_param('i', $memberId);
+            }
+
+            if (!$membershipStatement->execute()) {
+                throw new RuntimeException('Unable to load membership.');
+            }
+
+            $membershipResult = $membershipStatement->get_result();
+            $membership = $membershipResult ? $membershipResult->fetch_assoc() : null;
+            $membershipStatement->close();
+
+            if (!$membership) {
+                throw new RuntimeException('Membership was not found.');
+            }
+
+            $membershipId = (int) $membership['membershipId'];
+            $employeeId = (int) $membership['referringId'];
+            $membershipType = (string) $membership['membershipType'];
+            $schedule = $this->membershipScheduleDefinition($membershipType, $modeOfPayment);
+
+            if ($schedule === null) {
+                throw new InvalidArgumentException('Choose a valid payment scheme.');
+            }
+
+            $totalsStatement = $this->db->prepare(
+                "SELECT
+                    COALESCE(SUM(CASE WHEN status = 'paid' THEN amount ELSE 0 END), 0) AS paidAmount,
+                    COALESCE(SUM(CASE
+                        WHEN status = 'unpaid'
+                         AND STR_TO_DATE(dueDate, '%m/%d/%Y') <= CURDATE()
+                        THEN amount ELSE 0
+                    END), 0) AS pastDueAmount
+                 FROM paymenttbl
+                 WHERE membershipId = ?"
+            );
+
+            if (!$totalsStatement) {
+                throw new RuntimeException('Unable to prepare payment totals lookup.');
+            }
+
+            $totalsStatement->bind_param('i', $membershipId);
+
+            if (!$totalsStatement->execute()) {
+                throw new RuntimeException('Unable to load payment totals.');
+            }
+
+            $totalsResult = $totalsStatement->get_result();
+            $totals = $totalsResult ? $totalsResult->fetch_assoc() : [];
+            $totalsStatement->close();
+
+            $contractTotal = $membershipType === 'Gold' ? 21600 : 12000;
+            $amounts = $this->calculateRecalculationAmounts(
+                $contractTotal,
+                (int) ($totals['paidAmount'] ?? 0),
+                (int) ($totals['pastDueAmount'] ?? 0),
+                (int) $schedule['amount']
+            );
+            $remainingBalance = $amounts['remainingBalance'];
+            $amountDueNow = $amounts['amountDueNow'];
+
+            $deleteStatement = $this->db->prepare(
+                "DELETE FROM paymenttbl WHERE membershipId = ? AND status = 'unpaid'"
+            );
+
+            if (!$deleteStatement) {
+                throw new RuntimeException('Unable to prepare old schedule removal.');
+            }
+
+            $deleteStatement->bind_param('i', $membershipId);
+
+            if (!$deleteStatement->execute()) {
+                throw new RuntimeException('Unable to remove the old schedule.');
+            }
+
+            $deleteStatement->close();
+
+            $insertStatement = $this->db->prepare(
+                'INSERT INTO paymenttbl (employeeId, memberId, membershipId, dueDate, paymentDate, amount, status, orNumber)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+            );
+
+            if (!$insertStatement) {
+                throw new RuntimeException('Unable to prepare the recalculated schedule.');
+            }
+
+            $dueDate = date('m/d/Y');
+            $paymentDate = '';
+            $status = 'unpaid';
+            $orNumber = '0';
+            $immediatePaymentId = 0;
+            $installmentAmount = (int) $schedule['amount'];
+            $intervalMonths = (int) $schedule['months'];
+
+            if ($installmentAmount <= 0) {
+                throw new InvalidArgumentException('Invalid installment amount for the selected payment scheme.');
+            }
+
+            if ($intervalMonths <= 0) {
+                throw new InvalidArgumentException('Invalid installment interval for the selected payment scheme.');
+            }
+
+            if ($amountDueNow > 0) {
+                $amount = $amountDueNow;
+                $insertStatement->bind_param(
+                    'iiississ',
+                    $employeeId,
+                    $memberId,
+                    $membershipId,
+                    $dueDate,
+                    $paymentDate,
+                    $amount,
+                    $status,
+                    $orNumber
+                );
+
+                if (!$insertStatement->execute()) {
+                    throw new RuntimeException('Unable to create the amount due now.');
+                }
+
+                $immediatePaymentId = (int) $this->db->insert_id;
+            }
+
+            $futureBalance = $remainingBalance - $amountDueNow;
+            $installmentCount = 0;
+            $maxInstallments = 1000;
+
+            while ($futureBalance > 0) {
+                if ($installmentCount++ >= $maxInstallments) {
+                    throw new RuntimeException('Recalculated schedule exceeded the maximum installment count.');
+                }
+
+                $dueDate = $this->addMonthsToDate($dueDate, $intervalMonths);
+                $amount = min($installmentAmount, $futureBalance);
+                $insertStatement->bind_param(
+                    'iiississ',
+                    $employeeId,
+                    $memberId,
+                    $membershipId,
+                    $dueDate,
+                    $paymentDate,
+                    $amount,
+                    $status,
+                    $orNumber
+                );
+
+                if (!$insertStatement->execute()) {
+                    throw new RuntimeException('Unable to create a future installment.');
+                }
+
+                $futureBalance -= $amount;
+            }
+
+            $insertStatement->close();
+
+            $membershipUpdate = $this->db->prepare(
+                'UPDATE membershipdata SET modeOfPayment = ? WHERE membershipId = ?'
+            );
+
+            if (!$membershipUpdate) {
+                throw new RuntimeException('Unable to prepare payment scheme update.');
+            }
+
+            $membershipUpdate->bind_param('si', $modeOfPayment, $membershipId);
+
+            if (!$membershipUpdate->execute()) {
+                throw new RuntimeException('Unable to update the payment scheme.');
+            }
+
+            $membershipUpdate->close();
+
+            $memberUpdate = $this->db->prepare("UPDATE membertbl SET status = 'Active' WHERE memberId = ?");
+
+            if (!$memberUpdate) {
+                throw new RuntimeException('Unable to prepare member reactivation.');
+            }
+
+            $memberUpdate->bind_param('i', $memberId);
+
+            if (!$memberUpdate->execute()) {
+                throw new RuntimeException('Unable to reactivate the member.');
+            }
+
+            $memberUpdate->close();
+            $this->db->commit();
+
+            return $immediatePaymentId;
+        } catch (Throwable $exception) {
+            $this->db->rollback();
+            throw $exception;
+        }
     }
 
     public function listStagnantAccounts(): array
@@ -1215,85 +1733,69 @@ final class PaymentRepository
         return $this->listUnpaidAccountsByDueDates($dates);
     }
 
-    public function listCollectibleAccounts(): array
+    public function listCollectibleAccounts(int $limit = 51, int $offset = 0): array
     {
+        $limit = min(max(1, $limit), 101);
+        $offset = max(0, $offset);
         $sql = "
             SELECT
-                p.memberId,
-                p.employeeId,
-                p.dueDate,
-                p.amount,
+                oldestPayment.paymentId,
+                collectible.memberId,
                 CONCAT_WS(' ', m.firstName, m.middleName, m.lastName) AS memberName,
+                COALESCE(e.fullName, '') AS employeeName,
                 COALESCE(NULLIF(m.address, ''), '') AS address,
                 COALESCE(NULLIF(e.phoneNumber, ''), '') AS contactNumber,
-                COALESCE(e.fullName, '') AS employeeName
-            FROM paymenttbl p
-            LEFT JOIN membertbl m ON m.memberId = p.memberId
-            LEFT JOIN employeetbl e ON e.employeeId = p.employeeId
-            WHERE p.status = 'unpaid'
-            ORDER BY p.memberId ASC, STR_TO_DATE(p.dueDate, '%m/%d/%Y') ASC, p.paymentId ASC
+                oldestPayment.amount AS collectibleAmount,
+                collectible.monthsLate,
+                oldestPayment.dueDate AS oldestDueDate
+            FROM (
+                SELECT memberId,
+                       MIN(STR_TO_DATE(dueDate, '%m/%d/%Y')) AS oldestDueDate,
+                       COUNT(*) AS monthsLate
+                FROM paymenttbl
+                WHERE status = 'unpaid'
+                  AND STR_TO_DATE(dueDate, '%m/%d/%Y') <= DATE_SUB(CURDATE(), INTERVAL 1 MONTH)
+                GROUP BY memberId
+            ) AS collectible
+            JOIN paymenttbl oldestPayment ON oldestPayment.paymentId = (
+                SELECT p2.paymentId
+                FROM paymenttbl p2
+                WHERE p2.memberId = collectible.memberId
+                  AND p2.status = 'unpaid'
+                  AND STR_TO_DATE(p2.dueDate, '%m/%d/%Y') = collectible.oldestDueDate
+                ORDER BY p2.paymentId ASC
+                LIMIT 1
+            )
+            LEFT JOIN membertbl m ON m.memberId = collectible.memberId
+            LEFT JOIN employeetbl e ON e.employeeId = oldestPayment.employeeId
+            ORDER BY collectible.monthsLate DESC, memberName ASC
+            LIMIT ? OFFSET ?
         ";
 
-        $result = $this->db->query($sql);
+        $statement = $this->db->prepare($sql);
 
-        if (!$result) {
-            return [];
+        if (!$statement) {
+            throw new RuntimeException('Unable to prepare collectible accounts list.');
         }
 
-        $thresholdTimestamp = strtotime(date('m/d/Y', strtotime('-1 month'))) ?: 0;
-        $collectibles = [];
+        $statement->bind_param('ii', $limit, $offset);
 
-        while ($row = $result->fetch_assoc()) {
-            $dueDate = (string) ($row['dueDate'] ?? '');
-            $dueTimestamp = strtotime($dueDate) ?: 0;
-
-            if ($dueTimestamp === 0 || $dueTimestamp > $thresholdTimestamp) {
-                continue;
-            }
-
-            $memberId = (int) ($row['memberId'] ?? 0);
-            $monthsLate = $this->monthsLateFromDueDate($dueDate);
-
-            if (!isset($collectibles[$memberId])) {
-                $collectibles[$memberId] = [
-                    'paymentId' => (int) ($row['paymentId'] ?? 0),
-                    'memberId' => $memberId,
-                    'memberName' => (string) ($row['memberName'] ?? ''),
-                    'employeeName' => (string) ($row['employeeName'] ?? ''),
-                    'address' => (string) ($row['address'] ?? ''),
-                    'contactNumber' => (string) ($row['contactNumber'] ?? ''),
-                    'collectibleAmount' => (float) ($row['amount'] ?? 0),
-                    'monthsLate' => 0,
-                    'oldestDueDate' => $dueDate,
-                ];
-            }
-
-            if ($monthsLate >= 1) {
-                $collectibles[$memberId]['monthsLate']++;
-            }
-
-            $storedOldestDueTimestamp = strtotime((string) $collectibles[$memberId]['oldestDueDate']) ?: PHP_INT_MAX;
-
-            if ($dueTimestamp < $storedOldestDueTimestamp) {
-                $collectibles[$memberId]['oldestDueDate'] = $dueDate;
-                $collectibles[$memberId]['paymentId'] = (int) ($row['paymentId'] ?? 0);
-                $collectibles[$memberId]['collectibleAmount'] = (float) ($row['amount'] ?? 0);
-            }
+        if (!$statement->execute()) {
+            $statement->close();
+            throw new RuntimeException('Unable to load collectible accounts list.');
         }
 
-        usort($collectibles, static function (array $left, array $right): int {
-            if ($left['monthsLate'] === $right['monthsLate']) {
-                return strcmp((string) $left['memberName'], (string) $right['memberName']);
-            }
+        $result = $statement->get_result();
+        $accounts = $result ? $result->fetch_all(MYSQLI_ASSOC) : [];
+        $statement->close();
 
-            return (int) $right['monthsLate'] <=> (int) $left['monthsLate'];
-        });
-
-        return $collectibles;
+        return $accounts;
     }
 
-    public function listMaturedAccounts(): array
+    public function listMaturedAccounts(int $limit = 51, int $offset = 0): array
     {
+        $limit = min(max(1, $limit), 101);
+        $offset = max(0, $offset);
         $sql = "
             SELECT
                 p.memberId,
@@ -1306,15 +1808,33 @@ final class PaymentRepository
             GROUP BY p.memberId, m.firstName, m.middleName, m.lastName
             HAVING COUNT(*) >= 12
             ORDER BY m.lastName ASC, m.firstName ASC, p.memberId DESC
+            LIMIT ? OFFSET ?
         ";
 
-        $result = $this->db->query($sql);
+        $statement = $this->db->prepare($sql);
 
-        return $result ? $result->fetch_all(MYSQLI_ASSOC) : [];
+        if (!$statement) {
+            throw new RuntimeException('Unable to prepare matured accounts list.');
+        }
+
+        $statement->bind_param('ii', $limit, $offset);
+
+        if (!$statement->execute()) {
+            $statement->close();
+            throw new RuntimeException('Unable to load matured accounts list.');
+        }
+
+        $result = $statement->get_result();
+        $accounts = $result ? $result->fetch_all(MYSQLI_ASSOC) : [];
+        $statement->close();
+
+        return $accounts;
     }
 
-    public function listPaidPaymentsGroupedByEmployee(): array
+    public function listPaidPaymentsGroupedByEmployee(int $limit = 50, int $offset = 0): array
     {
+        $limit = min(max(1, $limit), 100);
+        $offset = max(0, $offset);
         $sql = "
             SELECT
                 e.employeeId,
@@ -1325,20 +1845,29 @@ final class PaymentRepository
                 p.amount,
                 CONCAT_WS(' ', m.firstName, m.middleName, m.lastName) AS memberName
             FROM employeetbl e
-            LEFT JOIN paymenttbl p ON p.employeeId = e.employeeId AND p.status = 'paid'
+            INNER JOIN paymenttbl p ON p.employeeId = e.employeeId AND p.status = 'paid'
             LEFT JOIN membertbl m ON m.memberId = p.memberId
             ORDER BY e.fullName ASC, STR_TO_DATE(p.dueDate, '%m/%d/%Y') DESC, p.paymentId DESC
+            LIMIT ? OFFSET ?
         ";
 
-        $result = $this->db->query($sql);
+        $statement = $this->db->prepare($sql);
 
-        if (!$result) {
-            return [];
+        if (!$statement) {
+            throw new RuntimeException('Unable to prepare agent payment list.');
         }
 
+        $statement->bind_param('ii', $limit, $offset);
+
+        if (!$statement->execute()) {
+            $statement->close();
+            throw new RuntimeException('Unable to load agent payment list.');
+        }
+
+        $result = $statement->get_result();
         $grouped = [];
 
-        while ($row = $result->fetch_assoc()) {
+        while ($result && ($row = $result->fetch_assoc())) {
             $employeeId = (int) ($row['employeeId'] ?? 0);
 
             if (!isset($grouped[$employeeId])) {
@@ -1353,6 +1882,7 @@ final class PaymentRepository
                 $grouped[$employeeId]['payments'][] = $row;
             }
         }
+        $statement->close();
 
         return array_values($grouped);
     }
@@ -2031,6 +2561,53 @@ final class PaymentRepository
         return $dates;
     }
 
+    private function paidCountsForMembers(array $memberIds): array
+    {
+        $memberIds = array_values(array_unique(array_filter(
+            array_map('intval', $memberIds),
+            static fn (int $memberId): bool => $memberId > 0
+        )));
+
+        if ($memberIds === []) {
+            return [];
+        }
+
+        $counts = [];
+
+        foreach (array_chunk($memberIds, 500) as $memberIdChunk) {
+            $placeholders = implode(', ', array_fill(0, count($memberIdChunk), '?'));
+            $statement = $this->db->prepare(
+                "SELECT memberId, COUNT(*) AS paidCount
+                 FROM paymenttbl
+                 WHERE status = 'paid' AND memberId IN ({$placeholders})
+                 GROUP BY memberId"
+            );
+
+            if (!$statement) {
+                throw new RuntimeException('Unable to prepare paid payment counts.');
+            }
+
+            bindStatementParams($statement, str_repeat('i', count($memberIdChunk)), $memberIdChunk);
+
+            if (!$statement->execute()) {
+                $statement->close();
+                throw new RuntimeException('Unable to load paid payment counts.');
+            }
+
+            $result = $statement->get_result();
+
+            if ($result) {
+                while ($row = $result->fetch_assoc()) {
+                    $counts[(int) $row['memberId']] = (int) $row['paidCount'];
+                }
+            }
+
+            $statement->close();
+        }
+
+        return $counts;
+    }
+
     private function paidCountForMember(int $memberId): int
     {
         $statement = $this->db->prepare("SELECT COUNT(*) AS paidCount FROM paymenttbl WHERE memberId = ? AND status = 'paid'");
@@ -2070,6 +2647,43 @@ final class PaymentRepository
         ];
 
         return $map[$modeOfPayment][$membershipType] ?? null;
+    }
+
+    private function calculateRecalculationAmounts(
+        int $contractTotal,
+        int $paidAmount,
+        int $pastDueAmount,
+        int $installmentAmount
+    ): array {
+        $remainingBalance = max(0, $contractTotal - $paidAmount);
+        $pastDueAmount = min($remainingBalance, max(0, $pastDueAmount));
+
+        // The amount due now is the new scheme installment amount,
+        // not including the past due amount which will be handled separately
+        $amountDueNow = min($remainingBalance, $installmentAmount);
+
+        return [
+            'remainingBalance' => $remainingBalance,
+            'pastDueAmount' => $pastDueAmount,
+            'amountDueNow' => $amountDueNow,
+        ];
+    }
+
+    private function addMonthsToDate(string $date, int $months): string
+    {
+        $baseDate = DateTimeImmutable::createFromFormat('!m/d/Y', $date);
+
+        if (!$baseDate instanceof DateTimeImmutable) {
+            throw new RuntimeException('Unable to calculate an installment date.');
+        }
+
+        $dayOfMonth = (int) $baseDate->format('d');
+        $targetMonth = $baseDate->modify('first day of this month')->modify('+' . $months . ' months');
+        $lastDayOfMonth = (int) $targetMonth->format('t');
+
+        return $targetMonth
+            ->setDate((int) $targetMonth->format('Y'), (int) $targetMonth->format('m'), min($dayOfMonth, $lastDayOfMonth))
+            ->format('m/d/Y');
     }
 
     private function paidAmountForMember(int $memberId): float
@@ -2161,34 +2775,6 @@ final class PaymentRepository
         return max(0, ($interval->y * 12) + $interval->m);
     }
 
-    private function qualifiedDormantMemberIds(): array
-    {
-        $threeMonthsAgo = date('m/d/Y', strtotime('-3 month'));
-        $statement = $this->db->prepare(
-            "SELECT DISTINCT p.memberId
-             FROM paymenttbl p
-             LEFT JOIN membertbl m ON m.memberId = p.memberId
-             WHERE p.status = 'unpaid'
-               AND (
-                    STR_TO_DATE(p.dueDate, '%m/%d/%Y') <= STR_TO_DATE(?, '%m/%d/%Y')
-                    OR LOWER(COALESCE(NULLIF(m.status, ''), '')) = 'forfeited'
-               )"
-        );
-
-        if (!$statement) {
-            return [];
-        }
-
-        $statement->bind_param('s', $threeMonthsAgo);
-        $statement->execute();
-        $result = $statement->get_result();
-        $rows = $result ? $result->fetch_all(MYSQLI_ASSOC) : [];
-        $statement->close();
-
-        return array_values(array_map(static function (array $row): int {
-            return (int) ($row['memberId'] ?? 0);
-        }, $rows));
-    }
 }
 
 final class ReportRepository
