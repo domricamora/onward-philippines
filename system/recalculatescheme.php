@@ -7,6 +7,9 @@ require_once __DIR__ . '/footerfunctions.php';
 $currentUser = Auth::requireLogin();
 $userLevel = (float) $currentUser['userLevel'];
 
+// Administrators (level 1), office managers (2), tellers (2.5) and area managers (3)
+// may recalculate / revive and change payment schemes for all accounts.
+// Agents (level 4) are restricted to the accounts they referred themselves.
 if ($userLevel > 4.0) {
     header('Location: index.php');
     exit;
