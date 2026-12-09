@@ -104,13 +104,27 @@ try {
         .stat-card .text-uppercase {
             letter-spacing: 0.5px;
             font-size: 0.75rem;
+            color: #475569 !important;
         }
+        .stat-card .fw-bold {
+            color: #0f172a !important;
+        }
+        .stat-card .text-success { color: #15803d !important; }
+        .stat-card .text-primary { color: #1d4ed8 !important; }
+        .stat-card .text-danger { color: #b91c1c !important; }
+        .member-identity .text-muted { color: #475569 !important; }
         .member-identity .fw-bold.fs-4 {
             font-size: 1.5rem;
+            color: #0f172a !important;
         }
-        .recalc-breakdown > div {
-            font-size: 0.95rem;
-        }
+        .member-identity .fw-bold { color: #0f172a !important; }
+        .member-identity .border-secondary { border-color: #cbd5e1 !important; }
+        .recalc-breakdown .text-muted { color: #475569 !important; }
+        .recalc-breakdown .fw-semibold { color: #0f172a !important; }
+        .card.bg-light { background: #f8fafc !important; }
+        .card.bg-light .text-muted { color: #475569 !important; }
+        .card.bg-light h5, .card.bg-light .fw-semibold { color: #0f172a !important; }
+        .badge.bg-warning { color: #000 !important; }
         .btn-lg {
             padding: 0.75rem 1.5rem;
             font-size: 1rem;
