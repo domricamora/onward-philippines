@@ -111,7 +111,9 @@ $renderMemberStatusBadge = static function (string $status): string {
                                         <?php if ((float) $currentUser['userLevel'] === 1.0) { ?>
                                             <a class="btn btn-danger btn-sm" href="restructurepay.php?employeeId=<?php echo (int) $employeeId; ?>&action=restructure&memberId=<?php echo (int) $member['memberId']; ?>">Restructure Payment</a>
                                         <?php } ?>
+                                        <?php if ((float) $currentUser['userLevel'] === 1.0) { ?>
                                         <a class="btn btn-outline-primary btn-sm" href="recalculatescheme.php?memberId=<?php echo (int) $member['memberId']; ?>">Change Payment Scheme</a>
+                                        <?php } ?>
                                     <?php } else { ?>
                                         <a class="btn btn-success btn-sm" href="newmembership.php?memberId=<?php echo (int) $member['memberId']; ?>">Apply For Membership</a>
                                     <?php } ?>
@@ -227,7 +229,9 @@ $renderMemberStatusBadge = static function (string $status): string {
                                                             <?php } ?>
                                                             <a class="btn btn-primary btn-sm" href="memberpaymentlist.php?memberId=<?php echo (int) $member['memberId']; ?>">View Payment Schedule</a>
                                                             <a class="btn btn-success btn-sm" href="paidpaymentlist.php?memberId=<?php echo (int) $member['memberId']; ?>">View Paid Payments</a>
+                                                            <?php if ((float) $currentUser['userLevel'] === 1.0) { ?>
                                                             <a class="btn btn-outline-primary btn-sm" href="recalculatescheme.php?memberId=<?php echo (int) $member['memberId']; ?>">Change Payment Scheme</a>
+                                                            <?php } ?>
                                                             <?php if ((float) $currentUser['userLevel'] === 1.0) { ?>
                                                                 <a class="btn btn-danger btn-sm" href="restructurepay.php?employeeId=<?php echo (int) $employeeId; ?>&action=restructure&memberId=<?php echo (int) $member['memberId']; ?>">Restructure Payment</a>
                                                             <?php } ?>

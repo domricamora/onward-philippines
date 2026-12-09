@@ -7,15 +7,14 @@ require_once __DIR__ . '/footerfunctions.php';
 $currentUser = Auth::requireLogin();
 $userLevel = (float) $currentUser['userLevel'];
 
-// Administrators (level 1), office managers (2), tellers (2.5) and area managers (3)
-// may recalculate / revive and change payment schemes for all accounts.
-// Agents (level 4) are restricted to the accounts they referred themselves.
-if ($userLevel > 4.0) {
+// Only administrators (level 1) may recalculate / revive and change payment schemes.
+// All other users (office managers, tellers, area managers, agents) are denied.
+if ($userLevel !== 1.0) {
     header('Location: index.php');
     exit;
 }
 
-$employeeScope = $userLevel > 3.0 ? (int) $currentUser['employeeId'] : null;
+$employeeScope = null; // administrators see all accounts
 
 $paymentRepository = new PaymentRepository($conn);
 $paymentSchemes = ['Monthly', 'Quarterly', 'Semi Annual', 'Annual'];
