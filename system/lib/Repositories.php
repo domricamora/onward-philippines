@@ -1364,7 +1364,8 @@ final class PaymentRepository
         int $limit = 26,
         int $offset = 0,
         ?int $memberId = null,
-        ?int $employeeId = null
+        ?int $employeeId = null,
+        string $search = ''
     ): array
     {
         $limit = min(max(1, $limit), 101);
@@ -1385,7 +1386,8 @@ final class PaymentRepository
                     WHEN md.membershipType = 'Gold' THEN 21600
                     WHEN md.membershipType = 'Silver' THEN 12000
                     ELSE 0
-                END AS contractTotal
+                END AS contractTotal,
+                COALESCE(lastPay.latestPaymentDate, '') AS latestPaymentDate
             FROM membershipdata md
             LEFT JOIN membertbl m ON m.memberId = md.memberId
             LEFT JOIN (
@@ -1406,6 +1408,13 @@ final class PaymentRepository
                 )
                 GROUP BY membershipId
             ) AS paymentTotals ON paymentTotals.membershipId = md.membershipId
+            LEFT JOIN (
+                SELECT memberId,
+                       DATE_FORMAT(MAX(STR_TO_DATE(paymentDate, '%m/%d/%Y')), '%m/%d/%Y') AS latestPaymentDate
+                FROM paymenttbl
+                WHERE status = 'paid'
+                GROUP BY memberId
+            ) AS lastPay ON lastPay.memberId = md.memberId
             WHERE md.membershipType IN ('Gold', 'Silver')
               AND (
                   COALESCE(paymentTotals.unpaidCount, 0) > 0
@@ -1427,6 +1436,12 @@ final class PaymentRepository
             $sql .= ' AND CAST(md.referringId AS UNSIGNED) = ?';
             $types .= 'i';
             $params[] = $employeeId;
+        }
+
+        if ($search !== '') {
+            $sql .= " AND CONCAT_WS(' ', m.firstName, m.middleName, m.lastName) LIKE ?";
+            $types .= 's';
+            $params[] = '%' . $search . '%';
         }
 
         $sql .= "

@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 session_start();
 
 require_once __DIR__ . '/bootstrap.php';
@@ -65,6 +65,12 @@ function directoryStatusBadge(string $status): string
 <!DOCTYPE html>
 <html lang="en">
 <?php include_once 'head.php'; ?>
+<style>
+        .table .btn-sm {
+            padding: 0.25rem 0.5rem;
+            font-size: 0.75rem;
+        }
+    </style>
 <body class="layout-fixed sidebar-expand-lg bg-body-tertiary">
     <div class="app-wrapper">
         <?php include_once 'header.php'; ?>
@@ -110,8 +116,7 @@ function directoryStatusBadge(string $status): string
                                                 <th data-sort-index="4">Sex</th>
                                                 <th>User Actions</th>
                                                 <th>Member Actions</th>
-                                                <th data-sort-index="7">Note</th>
-                                                <th data-sort-index="8">Status</th>
+                                                <th data-sort-index="7">Status</th>
                                             </tr>
                                         </thead>
                                         <tbody>
@@ -123,29 +128,28 @@ function directoryStatusBadge(string $status): string
                                                     <td><?php echo htmlspecialchars((string) $member['age']); ?></td>
                                                     <td><?php echo htmlspecialchars((string) $member['sex']); ?></td>
                                                     <td>
-                                                        <a class="btn btn-primary btn-sm" href="memberdetail.php?memberId=<?php echo (int) $member['memberId']; ?>">View Member Details</a>
+                                                        <a class="btn btn-primary btn-sm" href="memberdetail.php?memberId=<?php echo (int) $member['memberId']; ?>">Details</a>
                                                         <?php if ((float) $currentUser['userLevel'] === 1.0) { ?>
-                                                            <a class="btn btn-warning btn-sm" href="memberedit.php?memberId=<?php echo (int) $member['memberId']; ?>">Edit Information</a>
-                                                            <a class="btn btn-danger btn-sm" href="memberdelete.php?memberId=<?php echo (int) $member['memberId']; ?>">Delete Member</a>
+                                                            <a class="btn btn-warning btn-sm" href="memberedit.php?memberId=<?php echo (int) $member['memberId']; ?>">Edit</a>
+                                                            <a class="btn btn-danger btn-sm" href="memberdelete.php?memberId=<?php echo (int) $member['memberId']; ?>">Delete</a>
                                                         <?php } ?>
                                                     </td>
                                                     <td>
                                                         <?php if (!empty($member['membershipId'])) { ?>
-                                                            <a class="btn btn-success btn-sm" href="membershipdetail.php?memberId=<?php echo (int) $member['memberId']; ?>">View Membership Info</a>
+                                                            <a class="btn btn-success btn-sm" href="membershipdetail.php?memberId=<?php echo (int) $member['memberId']; ?>">Membership</a>
                                                             <?php if ((float) $currentUser['userLevel'] === 1.0) { ?>
-                                                                <a class="btn btn-warning btn-sm" href="membershipdetailedit.php?memberId=<?php echo (int) $member['memberId']; ?>">Edit Membership Info</a>
+                                                                <a class="btn btn-warning btn-sm" href="membershipdetailedit.php?memberId=<?php echo (int) $member['memberId']; ?>">Edit Info</a>
                                                             <?php } ?>
-                                                            <a class="btn btn-primary btn-sm" href="memberpaymentlist.php?memberId=<?php echo (int) $member['memberId']; ?>">View Payment Schedule</a>
-                                                            <a class="btn btn-success btn-sm" href="paidpaymentlist.php?memberId=<?php echo (int) $member['memberId']; ?>">View Paid Payments</a>
+                                                            <a class="btn btn-primary btn-sm" href="memberpaymentlist.php?memberId=<?php echo (int) $member['memberId']; ?>">View Schedule</a>
+                                                            <a class="btn btn-success btn-sm" href="paidpaymentlist.php?memberId=<?php echo (int) $member['memberId']; ?>">View Payments</a>
                                                             <?php if ((float) $currentUser['userLevel'] === 1.0) { ?>
-                                                                <a class="btn btn-outline-primary btn-sm" href="recalculatescheme.php?memberId=<?php echo (int) $member['memberId']; ?>">Change Payment Scheme</a>
+                                                                <a class="btn btn-outline-primary btn-sm" href="recalculatescheme.php?memberId=<?php echo (int) $member['memberId']; ?>">Recalculate</a>
                                                             <?php } ?>
                                                         <?php } else { ?>
                                                             <a class="btn btn-success btn-sm" href="newmembership.php?memberId=<?php echo (int) $member['memberId']; ?>">Apply For Membership</a>
                                                         <?php } ?>
                                                     </td>
-                                                    <td><?php echo htmlspecialchars((string) $member['note']); ?></td>
-                                                    <td><?php echo directoryStatusBadge((string) $member['status']); ?></td>
+                                                                                                        <td><?php echo directoryStatusBadge((string) $member['status']); ?></td>
                                                 </tr>
                                             <?php } ?>
                                         </tbody>
@@ -163,3 +167,4 @@ function directoryStatusBadge(string $status): string
     <?php renderFooterScripts(); ?>
 </body>
 </html>
+

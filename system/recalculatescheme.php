@@ -27,6 +27,7 @@ if (empty($_SESSION[$sessionTokenKey]) || !is_string($_SESSION[$sessionTokenKey]
 $csrfToken = (string) $_SESSION[$sessionTokenKey];
 $memberId = (int) ($_POST['memberId'] ?? $_GET['memberId'] ?? 0);
 $selectedMode = trim((string) ($_POST['modeOfPayment'] ?? $_GET['mode'] ?? ''));
+$search = trim((string) ($_GET['search'] ?? ''));
 $pageSize = 25;
 $requestedPage = filter_var($_GET['page'] ?? 1, FILTER_VALIDATE_INT);
 $page = min(1000000, max(1, $requestedPage === false ? 1 : $requestedPage));
@@ -41,7 +42,8 @@ try {
         $pageSize + 1,
         ($page - 1) * $pageSize,
         null,
-        $employeeScope
+        $employeeScope,
+        $search
     );
     $hasNextPage = count($accounts) > $pageSize;
 
@@ -117,8 +119,23 @@ try {
             font-size: 1.5rem;
             color: #0f172a !important;
         }
-        .member-identity .fw-bold { color: #0f172a !important; }
+        .member-identity .fw-bold { color: #ffffff !important; }
         .member-identity .border-secondary { border-color: #cbd5e1 !important; }
+        .form-select {
+            background-color: #ffffff !important;
+            color: #212529 !important;
+            border: 1px solid #ced4da !important;
+        }
+        .form-select:focus {
+            background-color: #ffffff !important;
+            color: #212529 !important;
+            border-color: #86b7fe !important;
+            box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.25) !important;
+        }
+        .form-select option {
+            background-color: #ffffff !important;
+            color: #212529 !important;
+        }
         .recalc-breakdown .text-muted { color: #475569 !important; }
         .recalc-breakdown .fw-semibold { color: #0f172a !important; }
         .card.bg-light { background: #f8fafc !important; }
@@ -185,6 +202,12 @@ try {
                                             <div class="text-muted small">Current Scheme</div>
                                             <div class="fw-bold"><?php echo htmlspecialchars((string) $selectedAccount['modeOfPayment']); ?></div>
                                         </div>
+                                        <?php if (!empty($selectedAccount['latestPaymentDate'])): ?>
+                                        <div>
+                                            <div class="text-muted small">Last Payment Date</div>
+                                            <div class="fw-bold"><?php echo htmlspecialchars((string) $selectedAccount['latestPaymentDate']); ?></div>
+                                        </div>
+                                        <?php endif; ?>
                                     </div>
                                 </div>
                                 <div class="recalc-stats row g-3 mb-4">
@@ -289,6 +312,17 @@ try {
                                 Preview a new payment scheme for members with unpaid installments or a forfeited account. Past dues are included in the amount due at confirmation.
                                 <?php if ($employeeScope !== null) { ?>Only accounts referred by your employee account are available here.<?php } ?>
                             </p>
+                            <div class="mb-3">
+                                <form method="get" action="recalculatescheme.php" class="d-flex">
+                                    <input type="hidden" name="page" value="1">
+                                    <input type="text" name="search" class="form-control" placeholder="Search members by name..." value="<?php echo htmlspecialchars($search); ?>" aria-label="Search members">
+                                    <?php if ($search !== ''): ?>
+                                    <button type="submit" class="btn btn-outline-secondary ms-2">Clear</button>
+                                    <?php else: ?>
+                                    <button type="submit" class="btn btn-primary ms-2">Search</button>
+                                    <?php endif; ?>
+                                </form>
+                            </div>
                             <div class="table-responsive">
                                 <table class="table table-striped align-middle" data-no-paginate="true" data-title="Accounts Needing Attention">
                                     <thead>
@@ -331,13 +365,13 @@ try {
                         </div>
                         <div class="card-footer d-flex justify-content-between align-items-center">
                             <a class="btn btn-outline-secondary <?php echo $page <= 1 ? 'disabled' : ''; ?>"
-                               href="recalculatescheme.php?page=<?php echo max(1, $page - 1); ?>"
+                               href="recalculatescheme.php?page=<?php echo max(1, $page - 1); ?><?php echo $search !== '' ? '&search=' . urlencode($search) : ''; ?>"
                                <?php echo $page <= 1 ? 'aria-disabled="true" tabindex="-1"' : ''; ?>>
                                 Previous
                             </a>
                             <span class="text-muted">Page <?php echo number_format($page); ?></span>
                             <a class="btn btn-outline-secondary <?php echo !$hasNextPage ? 'disabled' : ''; ?>"
-                               href="recalculatescheme.php?page=<?php echo $page + 1; ?>"
+                               href="recalculatescheme.php?page=<?php echo $page + 1; ?><?php echo $search !== '' ? '&search=' . urlencode($search) : ''; ?>"
                                <?php echo !$hasNextPage ? 'aria-disabled="true" tabindex="-1"' : ''; ?>>
                                 Next
                             </a>
